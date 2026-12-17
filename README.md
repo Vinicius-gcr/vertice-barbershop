@@ -19,6 +19,7 @@ A full web system for a barbershop: public site with real-time online booking, a
 - [Tests](#tests)
 - [Scripts](#scripts)
 - [Production deployment (Supabase / managed PostgreSQL)](#production-deployment-supabase--managed-postgresql)
+- [Hosted demo (Vercel + Neon, free tier)](#hosted-demo-vercel--neon-free-tier)
 - [Backup and recovery](#backup-and-recovery)
 - [LGPD and data minimization](#lgpd-and-data-minimization)
 
@@ -146,7 +147,6 @@ You need **Node.js 20+** (tested on Node 24) and **PostgreSQL 14+** (tested on 1
    ```env
    DATABASE_URL=postgresql://vertice_app:vertice_app_local_2026@localhost:54329/vertice
    DIRECT_DATABASE_URL=postgresql://postgres:vertice_local_dev@localhost:54329/vertice
-   APP_SECRET=replace-with-a-long-random-string
    ```
    `DATABASE_URL` uses the runtime role `vertice_app`, which is subject to RLS. `DIRECT_DATABASE_URL` uses an admin role and is only used by migration and seed scripts.
 3. Start the local database, apply migrations and load the demo data:
@@ -176,7 +176,7 @@ npm run start
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | App database connection (runtime role with RLS, e.g. `vertice_app`). |
 | `DIRECT_DATABASE_URL` | Scripts | Admin connection used only by `db:migrate`, `db:reset`/`db:seed` and test cleanup. |
-| `APP_SECRET` | Yes | App secret used to hash session tokens. Never sent to the browser. |
+| `APP_SECRET` | No | Reserved. Nothing reads it today: sessions use a random 32-byte token that is hashed with SHA-256 and stored in the database, so no app-wide secret is involved. |
 | `DB_POOL_MAX` | No | Max connection pool size (default 10). |
 | `SUPABASE_URL` | No | Supabase project URL for image uploads. |
 | `SUPABASE_SERVICE_ROLE_KEY` | No | Supabase service key. Read on the server only. |
@@ -348,11 +348,23 @@ npm run build          # production build
 
 1. **Database**: create the project (Supabase or another managed PostgreSQL) and apply `db/migrations/001_initial.sql`, `002_expansion.sql`, `003_barber_management.sql` and `004_barber_service_description_fix.sql` using an admin connection (`DIRECT_DATABASE_URL`). On Supabase, the migrations create policies for the role `vertice_app`. Create that role with a strong password and `NOBYPASSRLS`, or point `DATABASE_URL` at a user without bypass privileges and adjust the `GRANT`s and policies to that role name.
 2. **Connections**: use the pooler URL (port 6543 on Supabase) for `DATABASE_URL` and the direct connection for `DIRECT_DATABASE_URL`, migrations only.
-3. **Environment**: set `APP_SECRET` to a long random string and pick a `DB_POOL_MAX` that fits the pooler. For password reset emails, configure `RESEND_API_KEY`, `MAIL_FROM` and `APP_URL` (without them the link is only written to the server log). Never commit `.env.local`.
+3. **Environment**: set `DATABASE_URL` and `DIRECT_DATABASE_URL` only, plus a `DB_POOL_MAX` that fits the pooler. For password reset emails, configure `RESEND_API_KEY`, `MAIL_FROM` and `APP_URL` (without them the link is only written to the server log). Never commit `.env.local`.
 4. **Storage**: set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_STORAGE_BUCKET` for persistent uploads, since local disk is ephemeral on serverless hosts.
 5. **Initial data**: don't run `db:seed` in production. Create the real admin and settings through the panel or your own script and keep `demo_mode = false`.
 6. **Build**: `npm run build` then `npm run start` (or any Next.js-compatible host). Always serve over HTTPS; the session cookie switches to `Secure` automatically.
 7. **Check**: run `npm run test:rls` against the new database (only with demo data in a staging environment) and `npm run test` against the staging URL.
+
+---
+
+## Hosted demo (Vercel + Neon, free tier)
+
+Live at **https://vertice-barbershop.vercel.app**. Both services are on their free plans.
+
+- **Database**: Neon Postgres in `aws-sa-east-1` (São Paulo). The four migrations are applied with an owner connection, then the demo seed runs, so the hosted site is a demo environment with `demo_mode = true`.
+- **Runtime role**: `vertice_app` connects through the Neon pooled host, which is the only role with RLS applied. The owner connection never reaches the app.
+- **App**: Vercel project `vertice-barbershop`, built from `main` on every push. Function region is `gru1` so the app sits next to the database.
+- **Production variables**: `DATABASE_URL` (app role, pooled host) and `APP_URL`. Nothing else is set.
+- **Known limits of this setup**: image uploads are unavailable because `public/uploads` is read-only on Vercel and no Supabase storage is configured, and password reset links only reach the server log because no mail provider is configured. Booking, the customer/barber/admin areas and the loyalty and review flows work against the live database.
 
 ---
 
