@@ -31,9 +31,26 @@ export function getPool(): Pool {
   return globalForDb.__verticePool;
 }
 
+/**
+ * Uma conexão do pool executa uma consulta por vez. Vários trechos montam a resposta com
+ * `Promise.all` sobre o mesmo client (dashboard, financeiro, fidelidade), e o pg 8 apenas
+ * esconde isso com uma fila interna que será removida na versão 9. A fila explícita mantém
+ * o comportamento atual e não custa latência: as consultas já eram serializadas pela conexão.
+ */
+function serializeQueries(client: PoolClient) {
+  const run = client.query.bind(client) as unknown as (...args: unknown[]) => Promise<unknown>;
+  let tail: Promise<unknown> = Promise.resolve();
+  (client as unknown as { query: (...args: unknown[]) => Promise<unknown> }).query = (...args: unknown[]) => {
+    const result = tail.then(() => run(...args), () => run(...args));
+    tail = result.catch(() => undefined);
+    return result;
+  };
+}
+
 /** Executa a função dentro de uma transação com o contexto de RLS aplicado localmente. */
 export async function withContext<T>(ctx: AuthContext, fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await getPool().connect();
+  serializeQueries(client);
   try {
     await client.query('begin');
     await client.query("select set_config('app.user_id', $1, true), set_config('app.user_role', $2, true)", [

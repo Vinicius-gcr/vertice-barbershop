@@ -16,6 +16,26 @@ export function created<T>(data: T) {
   return NextResponse.json({ data }, { status: 201 });
 }
 
+// Tab, CR e LF continuam aceitos (comentários de avaliação podem ter quebras de linha);
+// os demais caracteres de controle são rejeitados na entrada porque o PostgreSQL aborta
+// a transação ao receber texto com byte nulo, o que viraria um erro 500 genérico.
+const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+function assertNoControlChars(value: unknown, depth = 0): void {
+  if (depth > 6) throw badRequest('Os dados enviados têm estrutura demais.');
+  if (typeof value === 'string') {
+    if (CONTROL_CHARS_RE.test(value)) throw badRequest('Os campos enviados contêm caracteres inválidos.');
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) assertNoControlChars(item, depth + 1);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const nested of Object.values(value)) assertNoControlChars(nested, depth + 1);
+  }
+}
+
 export function assertSameOrigin(req: NextRequest) {
   if (!MUTATING_METHODS.has(req.method)) return;
   if (req.headers.get('x-requested-with') !== 'vertice-web') {
@@ -143,6 +163,7 @@ export async function parseBody<T>(req: NextRequest, schema: ZodType<T>): Promis
   } catch {
     throw badRequest('Corpo da requisição inválido.');
   }
+  assertNoControlChars(raw);
   const result = schema.safeParse(raw);
   if (!result.success) throw result.error;
   return result.data;
@@ -167,7 +188,12 @@ export function validationResponse(error: ZodError): Response {
 }
 
 export function getSearchParams(req: NextRequest) {
-  return new URL(req.url).searchParams;
+  const params = new URL(req.url).searchParams;
+  for (const [key, value] of params) {
+    assertNoControlChars(key);
+    assertNoControlChars(value);
+  }
+  return params;
 }
 
 export function paginationFrom(req: NextRequest, defaultSize = 20, maxSize = 100) {

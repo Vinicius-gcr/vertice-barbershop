@@ -273,6 +273,50 @@ async function main() {
     fmtError(badReg),
   );
 
+  // Entrada com byte de controle faz o PostgreSQL abortar a transação (SQLSTATE 22021),
+  // o que viraria um erro 500 genérico. A barreira de entrada responde 400 antes de qualquer consulta.
+  const NUL = String.fromCharCode(0);
+  const nulEmail = `a${NUL}b@vertice.test`;
+
+  const nulLogin = await new Session('nul1').request('POST', '/api/auth/login', {
+    body: { email: nulEmail, password: 'Vertice@2026' },
+  });
+  check(
+    'Byte nulo no login retorna 400 em vez de 500',
+    nulLogin.status === 400 && nulLogin.error?.code === 'BAD_REQUEST',
+    fmtError(nulLogin),
+  );
+
+  const nulRegister = await new Session('nul2').request('POST', '/api/auth/register', {
+    body: {
+      name: `Cliente${NUL}QA`,
+      email: `qa.nulo.${stamp}@vertice.test`,
+      phone: `119${tail(7)}`,
+      password: 'Vertice@2026',
+    },
+  });
+  check(
+    'Byte nulo no cadastro retorna 400 em vez de 500',
+    nulRegister.status === 400 && nulRegister.error?.code === 'BAD_REQUEST',
+    fmtError(nulRegister),
+  );
+
+  const nulForgot = await new Session('nul3').request('POST', '/api/auth/forgot-password', {
+    body: { email: nulEmail },
+  });
+  check(
+    'Byte nulo na recuperação de senha retorna 400 em vez de 500',
+    nulForgot.status === 400 && nulForgot.error?.code === 'BAD_REQUEST',
+    fmtError(nulForgot),
+  );
+
+  const nulQuery = await anon.request('GET', `/api/availability?serviceId=${NUL}abc&date=2026-12-20`);
+  check(
+    'Byte nulo em query string retorna 400 em vez de 500',
+    nulQuery.status === 400 && nulQuery.error?.code === 'BAD_REQUEST',
+    fmtError(nulQuery),
+  );
+
   const noHeader = await admin.request('POST', '/api/auth/login', {
     body: { email: 'admin@vertice.demo', password: 'Vertice@2026' },
     csrf: false,
