@@ -32,7 +32,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         { label: 'Cliente', email: process.env.DEMO_CLIENT_EMAIL ?? 'cliente@vertice.demo', role: 'client' },
       ]
     : [];
-  const demoPassword = process.env.DEMO_PASSWORD ?? 'Vertice@2026';
+  // Sem o cartão ligado a prop precisa chegar vazia: o payload RSC serializa o que o cliente recebe,
+  // e uma senha aí ficaria legível no HTML público mesmo sem aparecer na tela.
+  const demoPassword = demoAccounts.length ? (process.env.DEMO_PASSWORD ?? 'Vertice@2026') : '';
 
   return (
     <AuthShell

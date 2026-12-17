@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, CalendarDays, Menu, UserRound, X } from 'lucide-react';
 import { Logo } from './Logo';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,7 @@ export function Header({ businessName, logoUrl, user }: HeaderProps) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -42,6 +43,15 @@ export function Header({ businessName, logoUrl, user }: HeaderProps) {
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
+  }, [open]);
+
+  // Fechado, o painel recebe aria-hidden; se o foco continuar dentro dele o navegador bloqueia o
+  // aria-hidden e um leitor de tela ainda alcançaria links invisíveis.
+  useEffect(() => {
+    if (open) return;
+    const menu = menuRef.current;
+    const focused = document.activeElement;
+    if (menu && focused instanceof HTMLElement && menu.contains(focused)) focused.blur();
   }, [open]);
 
   useEffect(() => {
@@ -115,6 +125,7 @@ export function Header({ businessName, logoUrl, user }: HeaderProps) {
 
       <div
         id="mobile-menu"
+        ref={menuRef}
         className={cn(
           'fixed inset-0 z-40 flex flex-col bg-ink px-6 pb-8 pt-28 text-paper transition-all duration-500 lg:hidden',
           open ? 'pointer-events-auto opacity-100' : 'pointer-events-none -translate-y-3 opacity-0',
