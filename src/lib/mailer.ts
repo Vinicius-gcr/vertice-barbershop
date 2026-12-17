@@ -11,7 +11,12 @@ export async function sendPasswordResetEmail(input: { to: string; name: string; 
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.MAIL_FROM?.trim();
   if (!apiKey || !from) {
-    console.warn(`[mailer] provedor de e-mail não configurado. Link de redefinição para ${input.to}: ${input.url}`);
+    // O token dá acesso à conta por 30 minutos: em produção o log nunca recebe o link nem o e-mail.
+    if (process.env.NODE_ENV === 'production') {
+      console.warn('[mailer] provedor de e-mail não configurado. Link de redefinição gerado e não enviado.');
+    } else {
+      console.warn(`[mailer] provedor de e-mail não configurado. Link de redefinição para ${input.to}: ${input.url}`);
+    }
     return 'not_configured' as const;
   }
   const html = `

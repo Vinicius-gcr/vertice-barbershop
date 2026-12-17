@@ -8,8 +8,17 @@ export function getPool(): Pool {
     throw new Error('DATABASE_URL não configurada.');
   }
   if (!globalForDb.__verticePool) {
+    const url = new URL(process.env.DATABASE_URL);
+    const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    // Os campos são desmontados de propósito: com `connectionString`, o pg deixa o sslmode da URL
+    // vencer, e `sslmode=require` desliga a verificação do certificado do servidor.
     globalForDb.__verticePool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      host: url.hostname,
+      port: Number(url.port) || 5432,
+      user: decodeURIComponent(url.username),
+      password: decodeURIComponent(url.password),
+      database: url.pathname.replace(/^\//, ''),
+      ssl: isLocal ? undefined : { rejectUnauthorized: true },
       max: Number(process.env.DB_POOL_MAX || 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,

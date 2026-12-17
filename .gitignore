@@ -12,6 +12,7 @@ public/uploads/*
 *.log
 test-results
 playwright-report
+Temp/
 .DS_Store
 
 # TypeScript incremental build info

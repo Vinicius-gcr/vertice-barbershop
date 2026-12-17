@@ -2,6 +2,8 @@
 
 A full web system for a barbershop: public site with real-time online booking, admin panel, barber area, customer area, payment tracking and a PostgreSQL database with Row Level Security.
 
+![Public home of the Vértice Barbearia site](docs/images/home.jpg)
+
 > **Demo environment:** everything created by the seed (brand, address, barbers, images, customers, appointments, payments and reviews) is fake data. Rows are marked with `is_demo = true` and the UI shows a demo notice while `settings.demo_mode` is on. No real customer data is used.
 
 ---
@@ -9,6 +11,7 @@ A full web system for a barbershop: public site with real-time online booking, a
 ## Contents
 
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Stack and architecture](#stack-and-architecture)
 - [Local setup](#local-setup)
 - [Environment variables](#environment-variables)
@@ -91,6 +94,19 @@ A module inside the barber area to manage their own presentation, services, pric
 - **Finance**: record payments (Pix, cash, credit card, debit card, other), refunds, confirmed revenue by period and by payment method, revenue per barber, list of amounts to be received and transaction history.
 - **Gallery**, **Testimonials** (moderation/approval and featured) and **Settings** (name, logo, address, contact, WhatsApp, social links, opening hours, cancel/reschedule rules, lead time, slot interval, auto-confirm, demo mode and timezone).
 - Image uploads check the binary signature (JPG/PNG/WEBP). Files go to Supabase Storage when configured, otherwise to local `public/uploads`.
+
+---
+
+## Screenshots
+
+Captured from the hosted demo, so the numbers and photos are the seeded ones.
+
+| | |
+| --- | --- |
+| ![Services page: duration, original price and promo price for each service](docs/images/services.jpg) | ![Booking step 1 of 4: choosing the service](docs/images/booking.jpg) |
+| Services list and the first booking step. | The service cards carry the price the server will charge. |
+| ![Booking step 3 of 4: 14 day picker with closed days disabled and free slots by period](docs/images/availability.jpg) | ![Admin dashboard with revenue cards and the 14 day chart](docs/images/admin.jpg) |
+| Closed days are greyed out and the slots come from the availability function. | Revenue counts only payments actually registered, plus what is still to be received. |
 
 ---
 
@@ -184,6 +200,8 @@ npm run start
 | `RESEND_API_KEY` | No | Resend API key for password reset emails. Without it (or without `MAIL_FROM`), the link is only written to the server log and never returned by the API. |
 | `MAIL_FROM` | No | Verified Resend sender (e.g. `Vértice Barbearia <no-reply@yourdomain.com>`). |
 | `APP_URL` | No | Public app URL used to build the password reset link (default: request origin). |
+| `DEMO_CREDENTIALS` | No | Shows the demo logins on the sign-in page. Leave unset in a public site: the card hands out the administrator password. |
+| `DEMO_PASSWORD` | No | Password for the demo accounts created by the seed (default `Vertice@2026`). Change it on any deployment you show to a client. |
 | `EXPOSE_RESET_LINKS` | No | Dev/tests only. With `NODE_ENV !== 'production'` and `EXPOSE_RESET_LINKS=true`, the forgot-password API returns `resetUrl` for automated tests. Ignored in production. |
 | `PG_BIN`, `PG_PORT` | No | Local PostgreSQL path and port used by the `db:*` scripts. |
 | `TEST_BASE_URL` | No | Target URL for the integration tests (default `http://localhost:3000`). |
@@ -258,10 +276,10 @@ Created by `npm run db:seed`. All accounts share the password `Vertice@2026`.
 ## Security
 
 - **Passwords**: bcrypt with cost 12. Never stored in plain text and never returned by the API.
-- **Sessions**: random 256-bit token; only its SHA-256 hash is stored in `sessions`. The `vertice_session` cookie is `HttpOnly`, `SameSite=Lax`, `Secure` in production, valid for 7 days. Logout invalidates it, and sessions are rejected when the user is disabled.
+- **Sessions**: random 256-bit token; only its SHA-256 hash is stored in `sessions`. The `vertice_session` cookie is `HttpOnly`, `SameSite=Lax`, `Secure` in production, valid for 7 days. Logout invalidates it, and sessions are rejected when the user is disabled. Changing your own password keeps the current session and deletes the others (`auth_revoke_other_sessions`), so an old device is signed out.
 - **RBAC**: roles `admin`, `barber` and `client` are checked on every route (`requireAuth`) and enforced again in the database by RLS. `/admin/*`, `/barber/*` and `/minha-conta` are protected in the server layouts/pages. A barber only reaches their own area, a customer only their own data, and an admin doesn't use the barber area or vice versa.
 - **Barber login**: individual account linked to the `barbers` record. Disabling the barber (or the user) revokes active sessions and blocks login. An admin password reset invalidates the old password. Changing your own password requires the current one.
-- **Password recovery**: random 256-bit token stored only as a SHA-256 hash in `password_reset_tokens` (not reachable by the runtime role), valid for 30 minutes, single use. The response is always generic and never reveals whether the email exists, and the link is never returned by the API in production.
+- **Password recovery**: random 256-bit token stored only as a SHA-256 hash in `password_reset_tokens` (not reachable by the runtime role), valid for 30 minutes, single use. The response is always generic and never reveals whether the email exists, the link is never returned by the API in production, and in production the log only records that a link was generated (not the token or the address).
 - **Idempotency and financial integrity**: earning, reversing, expiring and redeeming points go through transactional database functions with unique keys. The balance never goes negative. Review ratings and comments are immutable (trigger). A reward with linked redemptions can't be deleted.
 - **Barber self-management**: each operation requires the matching permission (checked by `requirePermission` in the route and by the triggers `barber_services_guard`, `barbers_self_guard`, `barber_gallery_guard` and `schedule_change_requests_guard` in the database) and runs under the barber's own RLS context (`app_barber_id()`), so they only read and change their own services, photos, profile, permissions and requests. Final price, discounts and promo dates are recalculated and validated on the server and in the database. The professional name only changes when `name_locked` is cleared. Barbers can't change payments or appointment values (`appointments_barber_guard` keeps `price_cents` and `duration_min` as a snapshot taken at booking time). `barber_change_history` is insert/read only for the runtime role and records old value, new value and who made the change. Image uploads check the binary signature and the 5 MB limit, and barber uploads are restricted to the `barbeiros` storage folder.
 - **CSRF**: every mutation (`POST/PUT/PATCH/DELETE`) requires the `X-Requested-With: vertice-web` header and a same-host `Origin`/`Referer`.
@@ -269,6 +287,8 @@ Created by `npm run db:seed`. All accounts share the password `Vertice@2026`.
 - **Validation**: all input is validated on the server with Zod before anything runs. The browser is never the source of truth. Prices, durations, statuses and links are always recalculated or checked on the server and in the database.
 - **SQL injection**: parameterized queries everywhere, no string concatenation with user input.
 - **XSS**: React escapes output by default, there is no `dangerouslySetInnerHTML`, and image URLs are limited to relative paths or `http(s)`.
+- **Database transport**: the pool is built from the parsed fields of `DATABASE_URL` instead of a raw connection string, because `pg` lets the URL win over the `ssl` option and `sslmode=require` switches certificate checking off. Any host that isn't localhost connects with `rejectUnauthorized: true`, so a managed database can't be reached over an unverified TLS session.
+- **Response headers**: `next.config.ts` sends a Content-Security-Policy that keeps everything on the own origin (`default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'self'`, only the Google Maps iframe and Supabase Storage images as exceptions), plus `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` with camera/microphone/geolocation disabled, and `poweredByHeader: false`. `next/image` only accepts `*.supabase.co` and localhost.
 - **Audit**: relevant actions (login, registration, CRUDs, status changes, payments, refunds, settings) are written to `audit_logs`.
 - **Errors**: friendly messages without stack traces. Details stay in the server log.
 
@@ -363,8 +383,9 @@ Live at **https://vertice-barbershop.vercel.app**. Both services are on their fr
 - **Database**: Neon Postgres in `aws-sa-east-1` (São Paulo). The four migrations are applied with an owner connection, then the demo seed runs, so the hosted site is a demo environment with `demo_mode = true`.
 - **Runtime role**: `vertice_app` connects through the Neon pooled host, which is the only role with RLS applied. The owner connection never reaches the app.
 - **App**: Vercel project `vertice-barbershop`, built from `main` on every push. Function region is `gru1` so the app sits next to the database.
-- **Production variables**: `DATABASE_URL` (app role, pooled host) and `APP_URL`. Nothing else is set.
+- **Production variables**: `DATABASE_URL` (app role, pooled host) and `APP_URL`. Nothing else is set, which also keeps `DEMO_CREDENTIALS` off, so the sign-in page doesn't hand out the demo passwords.
 - **Known limits of this setup**: image uploads are unavailable because `public/uploads` is read-only on Vercel and no Supabase storage is configured, and password reset links only reach the server log because no mail provider is configured. Booking, the customer/barber/admin areas and the loyalty and review flows work against the live database.
+- **Treat the hosted data as disposable**: the seed passwords are published above, so anyone can reach the demo admin and change the seeded records. Resetting is a `db:reset` plus `db:seed` away.
 
 ---
 

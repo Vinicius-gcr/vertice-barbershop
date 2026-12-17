@@ -23,7 +23,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
     ? params.next
     : undefined;
 
-  const demoAccounts = settings.demoMode
+  // O cartão entrega a senha do administrador demo: ligado apenas quando DEMO_CREDENTIALS=true,
+  // para que uma instalação pública não distribua acesso ao painel.
+  const demoAccounts = settings.demoMode && process.env.DEMO_CREDENTIALS === 'true'
     ? [
         { label: 'Administrador', email: process.env.DEMO_ADMIN_EMAIL ?? 'admin@vertice.demo', role: 'admin' },
         { label: 'Barbeiro', email: process.env.DEMO_BARBER_EMAIL ?? 'rafael@vertice.demo', role: 'barber' },

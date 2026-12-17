@@ -178,7 +178,13 @@ export function paginationFrom(req: NextRequest, defaultSize = 20, maxSize = 100
 }
 
 export function clientIpFrom(req: NextRequest): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim().slice(0, 64);
-  return req.headers.get('x-real-ip')?.slice(0, 64) || '127.0.0.1';
+  // x-real-ip é definido pelo próprio host (Vercel/Next dev) e não pode ser forjado pelo cliente.
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp.slice(0, 64);
+  const hops = (req.headers.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((hop) => hop.trim())
+    .filter(Boolean);
+  // A entrada mais à esquerda vem do cliente; o proxy confiável anexa o IP real no final.
+  return hops[hops.length - 1]?.slice(0, 64) || '127.0.0.1';
 }
