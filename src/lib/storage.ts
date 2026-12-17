@@ -73,7 +73,8 @@ export async function storeImage(buffer: Buffer, kind: ImageKind, folder: string
     await writeFile(path.join(dir, filename), buffer);
   } catch (error) {
     const code = (error as { code?: string }).code;
-    if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+    // Hosts serverless com /var/task somente leitura devolvem EROFS ou ENOENT mesmo com mkdir recursivo.
+    if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM' || code === 'ENOENT') {
       throw new ApiError(
         501,
         'STORAGE_UNAVAILABLE',
