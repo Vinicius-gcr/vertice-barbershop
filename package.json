@@ -1,0 +1,51 @@
+{
+  "name": "vertice-barbearia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema completo de gestão e agendamento online para a barbearia Vértice.",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "db:start": "node scripts/db-local.mjs start",
+    "db:stop": "node scripts/db-local.mjs stop",
+    "db:status": "node scripts/db-local.mjs status",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed.mjs",
+    "db:reset": "node scripts/reset-db.mjs",
+    "test": "node scripts/test-integration.mjs",
+    "test:rls": "node scripts/test-rls.mjs",
+    "test:expansion": "node scripts/test-expansion.mjs",
+    "test:barber": "node scripts/test-barber-management.mjs"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^5.2.2",
+    "bcryptjs": "^3.0.3",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.1.0",
+    "date-fns-tz": "^3.2.0",
+    "lucide-react": "^0.545.0",
+    "next": "16.5.2",
+    "pg": "^8.16.3",
+    "react": "19.3.1",
+    "react-big-calendar": "^1.19.4",
+    "react-dom": "19.3.1",
+    "react-hook-form": "^7.65.0",
+    "recharts": "^3.2.1",
+    "sonner": "^2.0.7",
+    "tailwind-merge": "^3.3.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.14",
+    "@types/node": "^22.18.10",
+    "@types/pg": "^8.15.5",
+    "@types/react": "^19.2.2",
+    "@types/react-big-calendar": "^1.16.3",
+    "@types/react-dom": "^19.2.1",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.1.14",
+    "typescript": "^5.9.3"
+  }
+}
