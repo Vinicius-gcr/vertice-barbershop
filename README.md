@@ -2,6 +2,8 @@
 
 A full web system for a barbershop: public site with real-time online booking, admin panel, barber area, customer area, payment tracking and a PostgreSQL database with Row Level Security.
 
+Live at https://vertice-barbershop.vercel.app
+
 ![Public home of the Vértice Barbearia site](docs/images/home.jpg)
 
 > **Demo environment:** everything created by the seed (brand, address, barbers, images, customers, appointments, payments and reviews) is fake data. Rows are marked with `is_demo = true` and the UI shows a demo notice while `settings.demo_mode` is on. No real customer data is used.
