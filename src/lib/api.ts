@@ -64,7 +64,8 @@ export function errorResponse(error: unknown): Response {
       { status: 409 },
     );
   }
-  if (pgError?.code === '23503') {
+  // Violação de RESTRICT: PostgreSQL 18+ devolve 23001, versões anteriores devolvem 23503.
+  if (pgError?.code === '23503' || pgError?.code === '23001') {
     return NextResponse.json(
       {
         error: {

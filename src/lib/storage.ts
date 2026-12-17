@@ -68,7 +68,19 @@ export async function storeImage(buffer: Buffer, kind: ImageKind, folder: string
   }
 
   const dir = path.join(process.cwd(), 'public', 'uploads', safeFolder);
-  await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, filename), buffer);
+  try {
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, filename), buffer);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+      throw new ApiError(
+        501,
+        'STORAGE_UNAVAILABLE',
+        'Este ambiente não tem disco gravável. Configure SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e SUPABASE_STORAGE_BUCKET para liberar o upload de imagens.',
+      );
+    }
+    throw error;
+  }
   return { url: `/uploads/${relativePath}`, provider: 'local' as const, path: relativePath };
 }

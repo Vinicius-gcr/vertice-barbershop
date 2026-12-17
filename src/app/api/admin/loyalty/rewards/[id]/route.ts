@@ -68,7 +68,7 @@ export const DELETE = route(async (_req, context: RouteContext) => {
     try {
       await db.query('delete from rewards where id = $1', [id.data]);
     } catch (error) {
-      if ((error as { code?: string }).code === '23503') {
+      if ((error as { code?: string }).code === '23503' || (error as { code?: string }).code === '23001') {
         throw conflict('IN_USE', 'Esta recompensa já possui resgates registrados. Desative-a em vez de excluir.');
       }
       throw error;
