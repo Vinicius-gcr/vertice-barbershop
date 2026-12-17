@@ -1,168 +1,168 @@
-# Vértice Barbearia — sistema completo de gestão e agendamento online
+# Vértice Barbearia
 
-Sistema web completo para barbearias: site público com agendamento online em tempo real, painel administrativo, área do profissional, área do cliente, financeiro com controle de pagamentos e banco PostgreSQL com Row Level Security.
+A full web system for a barbershop: public site with real-time online booking, admin panel, barber area, customer area, payment tracking and a PostgreSQL database with Row Level Security.
 
-> **Ambiente de demonstração:** todos os dados criados pelo seed (marca, endereço, profissionais, imagens, clientes, agendamentos, pagamentos e depoimentos) são fictícios, marcados com `is_demo = true` e exibidos com o aviso de modo demonstração (`settings.demo_mode`). Nenhum dado real de cliente é utilizado.
+> **Demo environment:** everything created by the seed (brand, address, barbers, images, customers, appointments, payments and reviews) is fake data. Rows are marked with `is_demo = true` and the UI shows a demo notice while `settings.demo_mode` is on. No real customer data is used.
 
 ---
 
-## Sumário
+## Contents
 
-- [Funcionalidades](#funcionalidades)
-- [Stack e arquitetura](#stack-e-arquitetura)
-- [Configuração local](#configuração-local)
-- [Variáveis de ambiente](#variáveis-de-ambiente)
-- [Banco de dados](#banco-de-dados)
-- [Credenciais de demonstração](#credenciais-de-demonstração)
-- [Segurança](#segurança)
-- [Regra de faturamento](#regra-de-faturamento)
-- [Testes](#testes)
+- [Features](#features)
+- [Stack and architecture](#stack-and-architecture)
+- [Local setup](#local-setup)
+- [Environment variables](#environment-variables)
+- [Database](#database)
+- [Demo credentials](#demo-credentials)
+- [Security](#security)
+- [Revenue rule](#revenue-rule)
+- [Tests](#tests)
 - [Scripts](#scripts)
-- [Implantação em produção (Supabase / PostgreSQL gerenciado)](#implantação-em-produção-supabase--postgresql-gerenciado)
-- [Backup e recuperação](#backup-e-recuperação)
-- [LGPD e minimização de dados](#lgpd-e-minimização-de-dados)
+- [Production deployment (Supabase / managed PostgreSQL)](#production-deployment-supabase--managed-postgresql)
+- [Backup and recovery](#backup-and-recovery)
+- [LGPD and data minimization](#lgpd-and-data-minimization)
 
 ---
 
-## Funcionalidades
+## Features
 
-### Site público
-- **Home**: hero com foto, identidade visual própria, chamada para agendamento, serviços, seção "A casa", galeria, equipe, depoimentos, endereço/mapa, horários de funcionamento, botão flutuante de WhatsApp e rodapé completo com redes sociais.
-- **Serviços**: lista completa com nome, descrição, preço, duração e foto opcional (tudo editável no painel).
-- **Agendamento online em 4 passos**: serviço → profissional → data e horários livres em tempo real → dados de contato → confirmação com código, resumo e orientações de cancelamento/reagendamento.
-  - Sem conflitos por profissional (constraint de exclusão no banco + validação em função transacional).
-  - Respeita duração do serviço, horário da barbearia, horário do profissional, intervalos (almoço), folgas, férias, bloqueios, antecedência mínima, limite de antecedência máxima e horários passados.
-  - A disponibilidade é recalculada a cada agendamento, cancelamento, reagendamento ou bloqueio.
-- **Meu agendamento**: consulta por código + e-mail/telefone, com cancelamento e reagendamento conforme as regras configuradas.
-- **Perfil público do profissional** (`/barbeiros/[slug]`): foto, nome, apresentação, especialidades, experiência, serviços oferecidos com preço original e promocional (promoções ativas), avaliação média, galeria de trabalhos e botão de agendamento já vinculado ao profissional.
-- **Página de confirmação** (`/agendamento/[code]`), **Política de Privacidade** (`/privacidade`) e páginas de erro amigáveis.
+### Public site
+- **Home**: hero with photo, booking CTA, services, about section, gallery, team, reviews, address/map, opening hours, floating WhatsApp button and a full footer with social links.
+- **Services**: full list with name, description, price, duration and optional photo. Everything is edited from the admin panel.
+- **Online booking in 4 steps**: service → barber → date and free times in real time → contact info → confirmation with code, summary and cancel/reschedule rules.
+  - No double booking per barber: exclusion constraint in the database plus validation inside a transactional function.
+  - Takes into account service duration, shop hours, barber schedule, breaks, days off, vacation, blocks, minimum lead time, advance booking limit and past times.
+  - Availability is recalculated on every booking, cancel, reschedule or block.
+- **My booking**: lookup by code + email/phone, with cancel and reschedule following the configured rules.
+- **Barber public profile** (`/barbeiros/[slug]`): photo, name, bio, specialties, experience, offered services with original and promo price, average rating, work gallery and a booking button already tied to that barber.
+- **Confirmation page** (`/agendamento/[code]`), **Privacy Policy** (`/privacidade`) and friendly error pages.
 
-### Área exclusiva do cliente (`/minha-conta`)
-- **Cadastro e acesso**: cadastro em `/cadastro` (nome completo, telefone, e-mail, senha), login em `/entrar`, recuperação de senha em `/esqueci-senha` (link de uso único com validade de 30 minutos em `/redefinir-senha`) e logout.
-- **Painel**: saudação com o nome do cliente, próximo agendamento, histórico, total de pontos, categoria de fidelidade, recompensas disponíveis, avaliações realizadas e atalho para novo agendamento.
-- **Meus agendamentos**: futuros, concluídos e cancelados, com reagendamento e cancelamento sujeitos às regras da barbearia (o cliente só enxerga e altera os próprios agendamentos).
-- **Minha fidelidade**: saldo atual, total acumulado, total resgatado, pontos próximos do vencimento, extrato (créditos, débitos, estornos e ajustes), catálogo de recompensas com disponibilidade, resgate validado no servidor e lista de resgates (com código, validade e status).
-- **Minhas avaliações**: avaliação de atendimentos concluídos (1–5 estrelas para o atendimento e para o profissional, comentário opcional) e denúncia de avaliações para moderação.
-- **Meu perfil**: edição de nome, e-mail e telefone, alteração de senha (exige senha atual) e preferências de comunicação (e-mail, WhatsApp, promoções e exibição pública do nome nas avaliações). Dados administrativos e de terceiros nunca são editáveis pelo cliente.
+### Customer area (`/minha-conta`)
+- **Sign up and login**: register at `/cadastro` (full name, phone, email, password), login at `/entrar`, password recovery at `/esqueci-senha` (single-use link, valid for 30 minutes, used at `/redefinir-senha`) and logout.
+- **Dashboard**: greeting with the customer's name, next appointment, history, points balance, loyalty tier, available rewards, reviews written and a shortcut to book again.
+- **My appointments**: upcoming, completed and cancelled, with reschedule and cancel subject to shop rules. Customers only see and change their own bookings.
+- **My loyalty**: current balance, total earned, total redeemed, points about to expire, statement (earn, redeem, reversal, adjustment), reward catalog with availability, redemption validated on the server and a list of redemptions (code, expiry and status).
+- **My reviews**: rate completed appointments (1–5 stars for the visit and for the barber, optional comment) and report reviews for moderation.
+- **My profile**: edit name, email and phone, change password (current password required) and communication preferences (email, WhatsApp, promotions and whether the name appears on public reviews). Customers can't edit admin fields or anyone else's data.
 
-### Programa de fidelidade
-- **Acúmulo**: 1 ponto por R$ 1,00 efetivamente pago (configurável pelo administrador), sempre sobre o valor pago com descontos e somente após a confirmação do pagamento. Cancelamentos, ausências e atendimentos não pagos não geram pontos.
-- **Estorno**: estorno de pagamento remove exatamente os pontos creditados; o saldo nunca fica negativo.
-- **Idempotência**: crédito, estorno, expiração e resgate usam chaves únicas no banco — reprocessar a mesma operação não duplica pontos nem débitos.
-- **Expiração**: pontos de crédito vencem após N dias (configurável); o extrato mostra os pontos próximos do vencimento.
-- **Recompensas**: desconto em R$, desconto percentual, serviço grátis (corte, barba ou outro) e serviços especiais, com nome, descrição, imagem opcional, custo em pontos, prazo de validade, disponibilidade e regras. O resgate valida saldo, vigência e disponibilidade e devolve um código único; o administrador marca como utilizado ou cancela (devolvendo os pontos).
-- **Categorias**: Bronze, Prata e Ouro calculadas pelo total pago confirmado, com patamares e benefícios configuráveis e barra de progresso até a próxima categoria.
+### Loyalty program
+- **Earning**: 1 point per R$ 1.00 actually paid (configurable by the admin), always on the paid amount after discounts, and only once the payment is confirmed. Cancellations, no-shows and unpaid visits earn nothing.
+- **Reversal**: refunding a payment removes exactly the points that were credited. The balance never goes negative.
+- **Idempotency**: earn, reversal, expiry and redemption use unique keys in the database, so replaying the same operation never duplicates points or debits.
+- **Expiry**: earned points expire after N days (configurable). The statement shows the points closest to expiring.
+- **Rewards**: fixed BRL discount, percentage discount, free service (haircut, beard or any other) and special services. Each reward has a name, description, optional image, point cost, validity period, availability and rules. Redemption checks balance, validity and availability, then returns a unique code. The admin marks it as used or cancels it (points go back).
+- **Tiers**: Bronze, Silver and Gold, calculated from the confirmed paid total, with configurable thresholds and benefits and a progress bar to the next tier.
 
-### Sistema de avaliações
-- Somente o cliente do atendimento, com atendimento **concluído**, avalia — no máximo uma vez por atendimento.
-- Nota geral (1–5), nota do profissional (1–5) e comentário opcional persistidos em `appointment_reviews` por função transacional; notas e comentário são **imutáveis** (trigger no banco impede alteração inclusive pelo administrador).
-- **Público**: média geral da barbearia, total de avaliações, médias por profissional e comentários verificados na home, com identificação abreviada que respeita a preferência de privacidade do cliente (`Cliente Vértice` quando o nome não deve ser exibido).
-- **Moderação**: o administrador consulta todas (filtros por período, profissional, nota e denunciadas), oculta/reexibe comentários com motivo, responde publicamente e trata denúncias com histórico. A moderação altera apenas a visibilidade — nunca as notas — e por isso não altera as médias.
+### Reviews
+- Only the customer of a **completed** appointment can review, and only once per appointment.
+- Overall rating (1–5), barber rating (1–5) and optional comment are stored in `appointment_reviews` through a transactional function. Ratings and comment are **immutable**; a database trigger blocks changes even from an admin.
+- **Public**: shop average, total reviews, per-barber averages and verified comments on the home page, with a short name that follows the customer's privacy preference (`Cliente Vértice` when the name should be hidden).
+- **Moderation**: the admin sees all reviews (filters by period, barber, rating and reported), hides or restores comments with a reason, replies publicly and handles reports with a history. Moderation only changes visibility, never ratings, so averages stay the same.
 
-### Área do barbeiro (`/barber`)
-- **Acesso próprio**: login individual vinculado ao cadastro do profissional; o administrador cria, ativa/inativa e redefine a senha de acesso. Desativar o profissional revoga sessões e bloqueia login. Recuperação de senha com o mesmo fluxo do cliente.
-- **Painel**: saudação, atendimentos do dia, próximos clientes, concluídos, faturamento e comissões acumuladas, avaliação média e resumo semanal/mensal.
-- **Minha agenda** (`/barber/agenda`): visão dia/semana/mês, nome do cliente, serviço, horário, duração e observações; concluir atendimento, registrar ausência e cancelar com justificativa. O profissional só enxerga e altera os próprios atendimentos e não exclui registros financeiros.
-- **Disponibilidade** (`/barber/disponibilidade`): consulta dos horários de trabalho e solicitações de folga, férias ou bloqueio pontual. Toda alteração que afeta a operação nasce pendente e só vale após aprovação do administrador; o profissional acompanha o status e pode cancelar solicitações pendentes.
-- **Meu desempenho** (`/barber/desempenho`): atendimentos, faturamento, comissões (percentual individual ou padrão da barbearia, calculados no backend), ticket médio, avaliação média, evolução mensal, serviços mais realizados, histórico de comissões e avaliações recebidas.
-- **Meu perfil** (`/barber/perfil`): dados profissionais, foto, serviços, horários, troca de senha.
+### Barber area (`/barber`)
+- **Own login**: individual account linked to the barber record. The admin creates it, enables/disables it and resets the password. Disabling the barber revokes sessions and blocks login. Password recovery uses the same flow as customers.
+- **Dashboard**: greeting, today's appointments, upcoming customers, completed visits, revenue and commissions, average rating and weekly/monthly summary.
+- **My schedule** (`/barber/agenda`): day/week/month view with customer name, service, time, duration and notes. Complete a visit, mark a no-show or cancel with a reason. Barbers only see and change their own appointments and can't delete payment records.
+- **Availability** (`/barber/disponibilidade`): view of working hours and requests for a day off, vacation or a one-off block. Anything that affects operations starts as pending and only takes effect after admin approval. Barbers can follow the status and cancel pending requests.
+- **My performance** (`/barber/desempenho`): visits, revenue, commissions (individual rate or shop default, calculated on the backend), average ticket, average rating, monthly trend, most performed services, commission history and reviews received.
+- **My profile** (`/barber/perfil`): professional data, photo, services, hours and password change.
 
-#### Gerenciamento personalizado do profissional
-Módulo exclusivo da área do profissional para administrar a própria apresentação, serviços, preços, promoções e imagens, com permissões individuais definidas pelo administrador e histórico de tudo o que muda.
-- **Meus Serviços** (`/barber/servicos`): o profissional vê os serviços que oferece, cria novos serviços (nome, descrição, preço, duração, categoria, fotografia — mediante permissão administrativa), edita os próprios serviços, altera preço, duração, descrição e foto, ativa/desativa temporariamente um serviço e escolhe quais aparecem no perfil público. Também pode vincular serviços já existentes no catálogo. Toda mudança aparece automaticamente no site público e no agendamento.
-- **Preços e Descontos** (`/barber/promocoes`): alteração do preço original; criação de desconto percentual, desconto de valor fixo ou preço promocional; vigência com data/hora de início e fim; ativar/desativar promoção. O sistema calcula o preço final (ex.: Corte tradicional R$ 40,00 com 20% → R$ 32,00) e bloqueia valores negativos, percentuais fora de 1–100, descontos maiores que o preço, datas de fim no passado, fim anterior ao início e promoção incompatível com o preço base vigente. O preço contratado no agendamento é preservado no banco (snapshot em `appointments.price_cents` e `duration_min`) mesmo que o preço mude depois; o profissional não altera pagamentos já registrados nem valores de agendamentos confirmados.
-- **Minha Galeria** (`/barber/galeria`): envio de fotos (JPG/PNG/WebP até 5 MB, validação de assinatura binária, limite de 24 fotos por profissional), edição de descrição, categoria, destaque e visibilidade, substituição de imagem, escolha da foto principal do perfil e exclusão das próprias fotos. Fotos de outros profissionais são inacessíveis (404) e bloqueadas por RLS.
-- **Meu Perfil Público** (`/barber/perfil`): foto, nome profissional (sujeito ao bloqueio administrativo `name_locked` → 422 `NAME_LOCKED`), biografia, especialidades, experiência, redes sociais autorizadas (Instagram, Facebook, TikTok, site) e pré-visualização do perfil.
-- **Disponibilidade** (`/barber/disponibilidade`): consulta da jornada semanal e envio de solicitações de alteração de horários, folgas ou bloqueios pontuais, com justificativa. O servidor recusa solicitações que conflitem com agendamentos existentes (409 `SCHEDULE_CONFLICT` com a lista de conflitos); a aprovação administrativa revalida os conflitos antes de aplicar. O profissional pode cancelar a própria solicitação enquanto pendente.
-- **Histórico de Alterações** (`/barber/historico`): registros com valor anterior e novo, preço anterior/novo, desconto anterior/novo (estruturado), mudanças de descrição, foto, perfil, permissões, jornada, data/hora e responsável. Filtro por categoria. O administrador consulta o histórico de qualquer profissional.
-- **Controle administrativo de permissões**: o administrador liga/desliga individualmente para cada profissional: Alterar preços, Criar descontos, Editar serviços, Adicionar fotografias, Editar perfil público, Gerenciar galeria e Gerenciar disponibilidade (`PATCH /api/admin/barbers/[id]/permissions`). Toda operação sensível é checada no servidor (403 `PERMISSION_DENIED`) e reforçada por triggers no banco. O profissional nunca acessa configurações gerais, dados financeiros globais, comissões, permissões de outros usuários nem dados de outros profissionais.
+#### Barber self-management
+A module inside the barber area to manage their own presentation, services, prices, promotions and images. Each barber gets individual permissions from the admin, and every change is logged.
+- **My Services** (`/barber/servicos`): the barber sees the services they offer, creates new ones (name, description, price, duration, category, photo if allowed by the admin), edits their own services and changes price, duration, description and photo, pauses a service temporarily and chooses which ones show on the public profile. They can also link services that already exist in the catalog. Every change shows up right away on the public site and in booking.
+- **Prices and Discounts** (`/barber/promocoes`): edit the base price, create a percentage discount, fixed discount or promo price, set start and end dates/times and turn a promotion on or off. The system calculates the final price (for example, a R$ 40.00 haircut with 20% off becomes R$ 32.00) and rejects negative values, percentages outside 1–100, discounts larger than the price, end dates in the past, end before start and promotions that conflict with the current base price. The price agreed at booking is kept in the database (snapshot in `appointments.price_cents` and `duration_min`) even if the price changes later. Barbers can't change recorded payments or the value of confirmed appointments.
+- **My Gallery** (`/barber/galeria`): upload photos (JPG/PNG/WebP up to 5 MB, binary signature check, 24 photos per barber max), edit description, category, featured flag and visibility, replace the image, pick the profile picture and delete their own photos. Photos from other barbers return 404 and are blocked by RLS.
+- **My Public Profile** (`/barber/perfil`): photo, professional name (subject to the admin lock `name_locked` → 422 `NAME_LOCKED`), bio, specialties, experience, allowed social links (Instagram, Facebook, TikTok, website) and a live preview of the profile.
+- **Availability** (`/barber/disponibilidade`): view the weekly schedule and send requests to change hours, take a day off or block specific times, with a reason. The server rejects requests that conflict with existing appointments (409 `SCHEDULE_CONFLICT` with the list of conflicts). Admin approval rechecks conflicts before applying. Barbers can cancel their own pending requests.
+- **Change History** (`/barber/historico`): entries with old and new values, old/new price, old/new discount (structured), description, photo, profile, permissions and schedule changes, plus date/time and who made the change. Filter by category. The admin can view any barber's history.
+- **Admin permission control**: the admin toggles each permission per barber: change prices, create discounts, edit services, add photos, edit public profile, manage gallery and manage availability (`PATCH /api/admin/barbers/[id]/permissions`). Every sensitive action is checked on the server (403 `PERMISSION_DENIED`) and backed by database triggers. Barbers never reach global settings, shop-wide financial data, commissions, other users' permissions or other barbers' data.
 
-### Painel administrativo (`/admin`)
-- **Visão geral**: receita do dia e do mês (somente pagamentos registrados), contagem de agendamentos por status, próximos atendimentos, serviços mais realizados, desempenho por profissional e gráficos (Recharts).
-- **Agendamentos**: calendário interativo (mês, semana e dia) com react-big-calendar, criação manual, edição, reagendamento, mudança de status (confirmado, em andamento, concluído, cancelado, ausência) e filtros por profissional, serviço, status e busca textual.
-- **Clientes**: CRUD, contato (e-mail/telefone), histórico de atendimentos, última visita, total gasto, pontos, categoria de fidelidade, frequência e observações internas.
-- **Serviços**: CRUD com preço, duração, foto, ordem, ativar/desativar.
-- **Equipe (barbeiros)**: CRUD com foto, descrição, especialidades, Instagram, serviços vinculados, agenda semanal por dia (expediente e intervalo), bloqueios/folgas/férias, criação/ativação/desativação do acesso ao painel do profissional, redefinição de senha, comissão individual, agenda, solicitações de folga, faturamento individual, comissões e avaliações.
-- **Fidelidade** (`/admin/fidelidade`): regras do programa (ativo, pontos por real, validade dos pontos), CRUD de recompensas, patamares e benefícios das categorias, saldos e histórico de movimentações por cliente, ajustes de pontos com justificativa (registrados em auditoria) e controle de resgates (marcar como utilizado ou cancelar com devolução).
-- **Avaliações** (`/admin/avaliacoes`): lista completa com filtros por período, profissional, nota e denunciadas; médias gerais e por profissional; moderação (ocultar/reexibir com motivo), respostas públicas e histórico de denúncias (resolver/dispensar com anotação).
-- **Solicitações de folga** (`/admin/solicitacoes`): aprovação ou recusa (com justificativa) das solicitações dos profissionais; aprovar folga/férias cria o bloqueio na agenda e informa os agendamentos afetados no período. Também concentra as solicitações de mudança de jornada do módulo do profissional, com revalidação de conflitos na aprovação.
-- **Permissões e histórico do profissional**: no cadastro de cada profissional o administrador controla as sete permissões individuais do módulo de gerenciamento e consulta o histórico de alterações (preços, descontos, serviços, fotos, perfil, jornada e permissões), com filtro por categoria.
-- **Financeiro**: registro de pagamentos (Pix, dinheiro, cartão de crédito, débito, outro), estorno, receita confirmada por período e por forma de pagamento, receita por profissional, lista de valores a receber e histórico de transações.
-- **Galeria**, **Depoimentos** (moderação/aprovação e destaque) e **Configurações** (nome, logotipo, endereço, contato, WhatsApp, redes sociais, horários de funcionamento, regras de cancelamento/reagendamento, antecedência, intervalo de horários, confirmação automática, modo demonstração e fuso horário).
-- Upload de imagens com validação de assinatura binária (JPG/PNG/WEBP), armazenado no Supabase Storage quando configurado ou em `public/uploads` localmente.
+### Admin panel (`/admin`)
+- **Overview**: today's and this month's revenue (recorded payments only), appointment counts by status, upcoming visits, top services, per-barber performance and charts (Recharts).
+- **Appointments**: interactive calendar (month, week and day) built on react-big-calendar, manual creation, editing, rescheduling, status changes (confirmed, in progress, completed, cancelled, no-show) and filters by barber, service and status plus text search.
+- **Customers**: CRUD, contact info (email/phone), visit history, last visit, total spent, points, loyalty tier, frequency and internal notes.
+- **Services**: CRUD with price, duration, photo, sort order and active toggle.
+- **Team (barbers)**: CRUD with photo, description, specialties, Instagram, linked services, weekly schedule per day (hours and break), blocks/days off/vacation, creating/enabling/disabling barber panel access, password reset, individual commission, schedule, day-off requests, individual revenue, commissions and reviews.
+- **Loyalty** (`/admin/fidelidade`): program rules (enabled, points per real, point expiry), reward CRUD, tier thresholds and benefits, balances and movement history per customer, point adjustments with a reason (written to the audit log) and redemption handling (mark as used or cancel and refund points).
+- **Reviews** (`/admin/avaliacoes`): full list with filters by period, barber, rating and reported; overall and per-barber averages; moderation (hide/restore with a reason), public replies and report history (resolve or dismiss with a note).
+- **Day-off requests** (`/admin/solicitacoes`): approve or reject (with a reason) barber requests. Approving a day off or vacation creates the schedule block and reports the appointments inside that period. This page also lists schedule change requests from the self-management module, and approval rechecks conflicts.
+- **Barber permissions and history**: in each barber's record the admin controls the seven self-management permissions and views the change history (prices, discounts, services, photos, profile, schedule and permissions), with a category filter.
+- **Finance**: record payments (Pix, cash, credit card, debit card, other), refunds, confirmed revenue by period and by payment method, revenue per barber, list of amounts to be received and transaction history.
+- **Gallery**, **Testimonials** (moderation/approval and featured) and **Settings** (name, logo, address, contact, WhatsApp, social links, opening hours, cancel/reschedule rules, lead time, slot interval, auto-confirm, demo mode and timezone).
+- Image uploads check the binary signature (JPG/PNG/WEBP). Files go to Supabase Storage when configured, otherwise to local `public/uploads`.
 
 ---
 
-## Stack e arquitetura
+## Stack and architecture
 
-| Camada | Tecnologia |
+| Layer | Technology |
 | --- | --- |
 | Framework | Next.js 16 (App Router, Server Components, Route Handlers), React 19, TypeScript |
-| Estilo | Tailwind CSS v4 com tokens próprios (tinta, grafite, cobre, osso, papel) |
-| Dados | PostgreSQL (testado com PostgreSQL 17), driver `pg`, RLS forçada e funções `SECURITY DEFINER` |
-| Validação | Zod (cliente e servidor), React Hook Form |
+| Styling | Tailwind CSS v4 with custom tokens (ink, graphite, copper, bone, paper) |
+| Data | PostgreSQL (tested on 17), `pg` driver, forced RLS and `SECURITY DEFINER` functions |
+| Validation | Zod (client and server), React Hook Form |
 | UI | lucide-react, sonner, recharts, react-big-calendar, date-fns + date-fns-tz |
-| Autenticação | Sessão própria em banco, cookie HttpOnly, bcryptjs (custo 12) |
+| Auth | Own session store in the database, HttpOnly cookie, bcryptjs (cost 12) |
 
 ```
 src/
   app/
-    (site)/            páginas públicas e da conta do cliente
-    admin/             painel administrativo (protegido por papel admin)
-    barber/            área do profissional (protegido por papel barber)
-    api/               route handlers REST (auth, bookings, account, admin, barber, payments, uploads)
+    (site)/            public pages and customer account pages
+    admin/             admin panel (role: admin)
+    barber/            barber area (role: barber)
+    api/               REST route handlers (auth, bookings, account, admin, barber, payments, uploads)
   components/
-    site/              componentes do site público
-    admin/             componentes do painel administrativo
-    barber/            componentes da área do profissional
-    ui/                componentes reutilizáveis (Button, Modal, ConfirmDialog...)
+    site/              public site components
+    admin/             admin panel components
+    barber/            barber area components
+    ui/                shared components (Button, Modal, ConfirmDialog...)
   lib/
-    api.ts             envelope de resposta, CSRF, mapeamento de erros, paginação
-    auth.ts            sessão, hash de senha, RBAC
-    db.ts              pool e withContext (aplica o contexto de RLS na transação)
-    availability.ts    cálculo de horários livres
-    validation.ts      schemas Zod compartilhados
-    ...                auditoria, rate limit, storage, formatação, links
-db/migrations/001_initial.sql   schema base: tabelas, RLS, funções e grants
-db/migrations/002_expansion.sql fidelidade, avaliações, acesso do barbeiro e recuperação de senha (tabelas, funções, RLS)
-db/migrations/003_barber_management.sql gerenciamento personalizado do profissional (ofertas, permissões, galeria, histórico, jornada)
-db/migrations/004_barber_service_description_fix.sql correção de descrição vazia em barber_create_service
-scripts/               banco local, migração, seed, testes
+    api.ts             response envelope, CSRF, error mapping, pagination
+    auth.ts            sessions, password hashing, RBAC
+    db.ts              pool and withContext (sets the RLS context per transaction)
+    availability.ts    free slot calculation
+    validation.ts      shared Zod schemas
+    ...                audit log, rate limit, storage, formatting, links
+db/migrations/001_initial.sql   base schema: tables, RLS, functions and grants
+db/migrations/002_expansion.sql loyalty, reviews, barber login and password reset (tables, functions, RLS)
+db/migrations/003_barber_management.sql barber self-management (offers, permissions, gallery, history, schedule)
+db/migrations/004_barber_service_description_fix.sql fix for empty description in barber_create_service
+scripts/               local database, migration, seed, tests
 ```
 
-Todas as respostas da API seguem o envelope `{ data }` em sucesso e `{ error: { code, message, details? } }` em falha.
+Every API response uses the envelope `{ data }` on success and `{ error: { code, message, details? } }` on failure.
 
 ---
 
-## Configuração local
+## Local setup
 
-Pré-requisitos: **Node.js 20+** (testado com Node 24) e **PostgreSQL 14+** (testado com 17). Para usar o cluster local via scripts, defina `PG_BIN` apontando para a pasta `bin` do PostgreSQL (padrão: `C:\Users\Administrator\.tools\pgsql\bin`) e `PG_PORT` (padrão: `54329`).
+You need **Node.js 20+** (tested on Node 24) and **PostgreSQL 14+** (tested on 17). To use the local cluster through the scripts, set `PG_BIN` to the PostgreSQL `bin` folder (default: `C:\Users\Administrator\.tools\pgsql\bin`) and `PG_PORT` (default: `54329`).
 
-1. Instale as dependências:
+1. Install dependencies:
    ```bash
    npm install
    ```
-2. Crie `.env.local` na raiz:
+2. Create `.env.local` in the project root:
    ```env
    DATABASE_URL=postgresql://vertice_app:vertice_app_local_2026@localhost:54329/vertice
    DIRECT_DATABASE_URL=postgresql://postgres:vertice_local_dev@localhost:54329/vertice
-   APP_SECRET=troque-por-uma-string-aleatoria-longa
+   APP_SECRET=replace-with-a-long-random-string
    ```
-   `DATABASE_URL` usa a role de runtime `vertice_app` (sujeita à RLS). `DIRECT_DATABASE_URL` usa uma role administrativa e só é usada por scripts de migração/seed.
-3. Suba o banco local, aplique a migração e popule os dados de demonstração:
+   `DATABASE_URL` uses the runtime role `vertice_app`, which is subject to RLS. `DIRECT_DATABASE_URL` uses an admin role and is only used by migration and seed scripts.
+3. Start the local database, apply migrations and load the demo data:
    ```bash
    npm run db:start
    npm run db:migrate
    npm run db:seed
    ```
-   Para recriar tudo do zero (apaga o schema `public`): `npm run db:reset`.
-4. Inicie o servidor de desenvolvimento:
+   To start over (drops the `public` schema): `npm run db:reset`.
+4. Start the dev server:
    ```bash
    npm run dev
    ```
-   Acesse `http://localhost:3000`.
+   Open `http://localhost:3000`.
 
-Build de produção:
+Production build:
 ```bash
 npm run build
 npm run start
@@ -170,216 +170,216 @@ npm run start
 
 ---
 
-## Variáveis de ambiente
+## Environment variables
 
-| Variável | Obrigatória | Descrição |
+| Variable | Required | What it does |
 | --- | --- | --- |
-| `DATABASE_URL` | Sim | Conexão PostgreSQL da aplicação (role de runtime com RLS, ex.: `vertice_app`). |
-| `DIRECT_DATABASE_URL` | Scripts | Conexão administrativa usada apenas por `db:migrate`, `db:reset`/`db:seed` e limpeza dos testes. |
-| `APP_SECRET` | Sim | Segredo da aplicação (hash de tokens de sessão). Nunca é exposto ao navegador. |
-| `DB_POOL_MAX` | Não | Tamanho máximo do pool de conexões (padrão 10). |
-| `SUPABASE_URL` | Não | URL do projeto Supabase para armazenar imagens enviadas no Storage. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Não | Chave de serviço do Storage; lida somente no servidor. |
-| `SUPABASE_STORAGE_BUCKET` | Não | Bucket público de imagens. Sem as três variáveis do Supabase, os uploads vão para `public/uploads`. |
-| `RESEND_API_KEY` | Não | Chave da API Resend para envio dos e-mails de redefinição de senha. Sem ela (ou sem `MAIL_FROM`), o link é apenas registrado no log do servidor — nunca devolvido pela API. |
-| `MAIL_FROM` | Não | Remetente verificado no Resend (ex.: `Vértice Barbearia <nao-responda@seudominio.com>`). |
-| `APP_URL` | Não | URL pública da aplicação usada para montar o link de redefinição de senha (padrão: origem da requisição). |
-| `EXPOSE_RESET_LINKS` | Não | Somente desenvolvimento/testes: com `NODE_ENV !== 'production'` e `EXPOSE_RESET_LINKS=true`, a API de recuperação devolve o `resetUrl` para testes automatizados. Ignorado em produção. |
-| `PG_BIN`, `PG_PORT` | Não | Caminho do PostgreSQL local e porta usados pelos scripts `db:*`. |
-| `TEST_BASE_URL` | Não | URL alvo do teste de integração (padrão `http://localhost:3000`). |
+| `DATABASE_URL` | Yes | App database connection (runtime role with RLS, e.g. `vertice_app`). |
+| `DIRECT_DATABASE_URL` | Scripts | Admin connection used only by `db:migrate`, `db:reset`/`db:seed` and test cleanup. |
+| `APP_SECRET` | Yes | App secret used to hash session tokens. Never sent to the browser. |
+| `DB_POOL_MAX` | No | Max connection pool size (default 10). |
+| `SUPABASE_URL` | No | Supabase project URL for image uploads. |
+| `SUPABASE_SERVICE_ROLE_KEY` | No | Supabase service key. Read on the server only. |
+| `SUPABASE_STORAGE_BUCKET` | No | Public bucket for images. Without all three Supabase variables, uploads go to `public/uploads`. |
+| `RESEND_API_KEY` | No | Resend API key for password reset emails. Without it (or without `MAIL_FROM`), the link is only written to the server log and never returned by the API. |
+| `MAIL_FROM` | No | Verified Resend sender (e.g. `Vértice Barbearia <no-reply@yourdomain.com>`). |
+| `APP_URL` | No | Public app URL used to build the password reset link (default: request origin). |
+| `EXPOSE_RESET_LINKS` | No | Dev/tests only. With `NODE_ENV !== 'production'` and `EXPOSE_RESET_LINKS=true`, the forgot-password API returns `resetUrl` for automated tests. Ignored in production. |
+| `PG_BIN`, `PG_PORT` | No | Local PostgreSQL path and port used by the `db:*` scripts. |
+| `TEST_BASE_URL` | No | Target URL for the integration tests (default `http://localhost:3000`). |
 
-Nenhuma variável sensível é exposta ao frontend: apenas variáveis `NEXT_PUBLIC_*` iriam para o bundle, e o projeto não usa nenhuma.
+No sensitive variable reaches the frontend. Only `NEXT_PUBLIC_*` variables go into the bundle, and the project doesn't use any.
 
 ---
 
-## Banco de dados
+## Database
 
-Migrações em `db/migrations/`, aplicadas em ordem por `scripts/migrate.mjs` com controle na tabela `schema_migrations`:
-- `001_initial.sql` — estrutura base (agendamentos, pagamentos, profissionais, clientes, configurações, RLS e funções de agendamento).
-- `002_expansion.sql` — expansão: fidelidade, avaliações, denúncias, solicitações de disponibilidade do profissional e recuperação de senha.
-- `003_barber_management.sql` — gerenciamento personalizado do profissional: ofertas por profissional em `barber_services` (preço, duração, descrição, foto, visibilidade e promoção), permissões individuais, galeria do profissional, histórico de alterações, solicitações de mudança de jornada e funções transacionais de criação/exclusão de serviço e snapshot de preço no agendamento.
-- `004_barber_service_description_fix.sql` — corrige `barber_create_service` para gravar descrição vazia como `''` (coluna `NOT NULL`).
+Migrations live in `db/migrations/` and are applied in order by `scripts/migrate.mjs`, tracked in the `schema_migrations` table:
+- `001_initial.sql`: base structure (appointments, payments, barbers, customers, settings, RLS and booking functions).
+- `002_expansion.sql`: loyalty, reviews, reports, barber availability requests and password reset.
+- `003_barber_management.sql`: barber self-management. Per-barber offers in `barber_services` (price, duration, description, photo, visibility and promo), individual permissions, barber gallery, change history, schedule change requests and transactional functions to create/delete services and snapshot the price on booking.
+- `004_barber_service_description_fix.sql`: fixes `barber_create_service` so an empty description is stored as `''` (the column is `NOT NULL`).
 
-**Módulo do barbeiro (`003_barber_management.sql`)**
-- Novas tabelas com RLS habilitada e forçada: `barber_permissions` (uma linha por profissional, ausência = todas as permissões liberadas), `barber_gallery` (fotos com descrição, categoria, destaque, visibilidade e foto de perfil), `barber_change_history` (somente inserção/leitura — sem UPDATE/DELETE pela role de runtime) e `schedule_change_requests` (mudanças de jornada com fluxo `pending → approved/rejected/cancelled`).
-- `barber_services` ganha preço (`price_cents`), duração (`duration_min`), descrição própria (`offer_description`), foto (`image_url`), `visible`, `active` e campos de promoção (`promo_enabled`, `promo_type` `percent|fixed|price`, `promo_value`, `promo_starts_at`, `promo_ends_at`), com constraints que impedem valores negativos, percentual fora de 1–100, desconto fixo/preço promocional maior ou igual ao preço base e datas inconsistentes ou no passado.
-- `barbers` recebe `name_locked` e validação de redes sociais (Instagram, Facebook, TikTok, site); `services` recebe `category` e `created_by_barber`.
-- Funções de cálculo (puras, `SECURITY INVOKER`): `barber_discount_price`, `barber_promo_active`, `barber_effective_price`, `barber_service_price`; consulta de permissão `barber_can`.
-- Funções `SECURITY DEFINER`: `barber_create_service`, `barber_delete_service` (`service_has_appointments` quando há agendamentos vinculados), `create_public_booking` atualizada para exigir oferta ativa/visível e gravar o snapshot de preço e duração contratados.
-- Triggers de proteção: `barbers_self_guard` (bloqueia alteração de nome com `name_locked` e campos administrativos pelo profissional), `barber_services_guard` (limita o profissional aos próprios vínculos, valida promoções e impede alterar preço quando há permissão restrita), `appointments_barber_guard` (profissional não altera valores, pagamentos ou dados financeiros de agendamentos), `barber_gallery_guard` (propriedade das fotos e limite de 24 por profissional), `schedule_change_requests_guard` (fluxo de status e propriedade da solicitação).
+**Barber module (`003_barber_management.sql`)**
+- New tables with RLS enabled and forced: `barber_permissions` (one row per barber; no row means all permissions are allowed), `barber_gallery` (photos with description, category, featured flag, visibility and profile photo), `barber_change_history` (insert/read only; the runtime role has no UPDATE/DELETE) and `schedule_change_requests` (`pending → approved/rejected/cancelled`).
+- `barber_services` gets price (`price_cents`), duration (`duration_min`), its own description (`offer_description`), photo (`image_url`), `visible`, `active` and promotion fields (`promo_enabled`, `promo_type` `percent|fixed|price`, `promo_value`, `promo_starts_at`, `promo_ends_at`). Constraints reject negative values, percentages outside 1–100, fixed discounts or promo prices greater than or equal to the base price, and inconsistent or past dates.
+- `barbers` gets `name_locked` and social link validation (Instagram, Facebook, TikTok, website). `services` gets `category` and `created_by_barber`.
+- Pure calculation functions (`SECURITY INVOKER`): `barber_discount_price`, `barber_promo_active`, `barber_effective_price`, `barber_service_price`. Permission check: `barber_can`.
+- `SECURITY DEFINER` functions: `barber_create_service`, `barber_delete_service` (`service_has_appointments` when appointments are linked) and an updated `create_public_booking` that requires an active, visible offer and stores the agreed price and duration snapshot.
+- Guard triggers: `barbers_self_guard` (blocks name changes while `name_locked` is set and blocks admin fields from barbers), `barber_services_guard` (barbers can only touch their own links, promotions are validated and price changes are blocked without permission), `appointments_barber_guard` (barbers can't change values or payment data on appointments), `barber_gallery_guard` (photo ownership and the 24-photo limit), `schedule_change_requests_guard` (status flow and request ownership).
 
-**Entidades**: `users`, `clients`, `barbers`, `services`, `barber_services`, `business_hours`, `barber_schedules`, `schedule_blocks`, `appointments`, `payments`, `settings`, `reviews`, `gallery_items`, `sessions`, `audit_logs`, `rate_limits` e, na expansão, `password_reset_tokens`, `rewards`, `reward_redemptions`, `loyalty_transactions`, `appointment_reviews`, `review_reports`, `availability_requests`. A expansão também acrescenta colunas às tabelas existentes: preferências de comunicação e privacidade em `users` (`pref_email_reminders`, `pref_whatsapp_reminders`, `pref_promotions`, `pref_public_reviews`); comissão individual em `barbers` (`commission_percent`); e parâmetros de fidelidade, patamares/benefícios das categorias e comissão padrão em `settings`. O módulo do barbeiro acrescenta `barber_permissions`, `barber_gallery`, `barber_change_history` e `schedule_change_requests`, além das colunas de oferta/promoção em `barber_services` descritas acima.
+**Tables**: `users`, `clients`, `barbers`, `services`, `barber_services`, `business_hours`, `barber_schedules`, `schedule_blocks`, `appointments`, `payments`, `settings`, `reviews`, `gallery_items`, `sessions`, `audit_logs`, `rate_limits`, plus from the expansion: `password_reset_tokens`, `rewards`, `reward_redemptions`, `loyalty_transactions`, `appointment_reviews`, `review_reports`, `availability_requests`. The expansion also adds columns to existing tables: communication and privacy preferences on `users` (`pref_email_reminders`, `pref_whatsapp_reminders`, `pref_promotions`, `pref_public_reviews`), individual commission on `barbers` (`commission_percent`), and loyalty settings, tier thresholds/benefits and default commission on `settings`. The barber module adds `barber_permissions`, `barber_gallery`, `barber_change_history` and `schedule_change_requests`, plus the offer/promo columns on `barber_services` described above.
 
-**Expansão (`002_expansion.sql`)**
-- Todas as novas tabelas têm RLS habilitada e forçada.
-- `loyalty_transactions`: extrato imutável de pontos (`earn`, `redeem`, `reversal`, `expire`, `adjustment`) com chaves de idempotência únicas (ex.: `earn:<payment_id>`, `reversal:<payment_id>`, `expire:<tx_id>`).
-- `reward_redemptions`: resgate com fotografia da recompensa (nome, tipo, valor, serviço, regras), código único, validade e status (`active`, `used`, `cancelled`, `expired`); chave de idempotência por cliente.
-- `appointment_reviews`: única por atendimento (índice único em `appointment_id`), vinculada a cliente, profissional e serviço; trigger `appointment_reviews_guard` bloqueia qualquer alteração de notas, comentário ou vínculo (`review_immutable`).
-- `review_reports`: denúncias de avaliações com status (`open`, `dismissed`, `upheld`), histórico de moderação e contagem de denúncias por avaliação.
-- `availability_requests`: solicitações de folga/férias/bloqueio do profissional com fluxo `pending → approved/rejected/cancelled`; aprovação gera registro em `schedule_blocks`.
-- `password_reset_tokens`: apenas hash SHA-256 do token, validade de 30 minutos e uso único (`used_at`).
+**Expansion (`002_expansion.sql`)**
+- Every new table has RLS enabled and forced.
+- `loyalty_transactions`: immutable points ledger (`earn`, `redeem`, `reversal`, `expire`, `adjustment`) with unique idempotency keys, e.g. `earn:<payment_id>`, `reversal:<payment_id>`, `expire:<tx_id>`.
+- `reward_redemptions`: snapshot of the reward (name, type, value, service, rules), unique code, expiry and status (`active`, `used`, `cancelled`, `expired`), with an idempotency key per customer.
+- `appointment_reviews`: one per appointment (unique index on `appointment_id`), linked to customer, barber and service. Trigger `appointment_reviews_guard` blocks any change to ratings, comment or links (`review_immutable`).
+- `review_reports`: review reports with status (`open`, `dismissed`, `upheld`), moderation history and a report count per review.
+- `availability_requests`: barber requests for a day off, vacation or block with the flow `pending → approved/rejected/cancelled`. Approval creates a row in `schedule_blocks`.
+- `password_reset_tokens`: only the SHA-256 hash of the token, 30-minute validity and single use (`used_at`).
 
-**Funções `SECURITY DEFINER` da expansão** (todas com `search_path` fixo e `EXECUTE` revogado de `public`): `loyalty_expire_points`, `loyalty_earn_for_payment`, `loyalty_reverse_for_payment`, `loyalty_adjust`, `loyalty_redeem_reward`, `loyalty_cancel_redemption`, `loyalty_client_spent`, `auth_password_reset_create`, `auth_password_reset_consume`, `create_appointment_review`, `report_review`, `public_shop_rating`, `public_barber_ratings`, `public_review_comments`.
+**Expansion `SECURITY DEFINER` functions** (all with a fixed `search_path` and `EXECUTE` revoked from `public`): `loyalty_expire_points`, `loyalty_earn_for_payment`, `loyalty_reverse_for_payment`, `loyalty_adjust`, `loyalty_redeem_reward`, `loyalty_cancel_redemption`, `loyalty_client_spent`, `auth_password_reset_create`, `auth_password_reset_consume`, `create_appointment_review`, `report_review`, `public_shop_rating`, `public_barber_ratings`, `public_review_comments`.
 
-**Integridade e desempenho**
-- Chaves estrangeiras com regras explícitas (`ON DELETE RESTRICT` para agendamentos/pagamentos, `CASCADE` para vínculos e agendas de profissional, `SET NULL` para referências de auditoria/usuário).
-- Índices únicos parciais para e-mail e telefone de clientes; código único de agendamento.
-- `appointments_no_overlap`: constraint de exclusão (`EXCLUDE USING gist`) impede sobreposição de horários ativos por profissional.
-- Trigger `appointments_prepare` calcula `ends_at` e valida o intervalo.
-- Índices para consultas por período, profissional, cliente, status e pagamentos.
+**Integrity and performance**
+- Foreign keys with explicit rules: `ON DELETE RESTRICT` for appointments/payments, `CASCADE` for barber links and schedules, `SET NULL` for audit/user references.
+- Partial unique indexes for customer email and phone, and a unique booking code.
+- `appointments_no_overlap`: exclusion constraint (`EXCLUDE USING gist`) stops active appointments from overlapping for the same barber.
+- Trigger `appointments_prepare` computes `ends_at` and validates the range.
+- Indexes for queries by period, barber, customer, status and payments.
 
 **Row Level Security**
-- RLS habilitada e **forçada** (`FORCE ROW LEVEL SECURITY`) em todas as tabelas.
-- O contexto é aplicado por transação em `withContext` (`set_config('app.user_id', ...)` e `set_config('app.user_role', ...)`), sempre a partir da sessão verificada no servidor.
-- Visitante lê apenas catálogo público (serviços/profissionais ativos, horários, agenda semanal, galeria ativa, depoimentos aprovados, configurações).
-- Cliente lê apenas o próprio usuário, cadastro e agendamentos.
-- Profissional lê apenas os próprios agendamentos, clientes atendidos por ele, pagamentos dos próprios atendimentos, agenda e bloqueios.
-- Administrador tem acesso completo; `audit_logs` é somente leitura/inserção (sem exclusão).
-- `sessions` e `rate_limits` não têm acesso direto pela role de runtime; são acessadas apenas por funções `SECURITY DEFINER` restritas.
+- RLS is enabled and **forced** (`FORCE ROW LEVEL SECURITY`) on every table.
+- Context is set per transaction in `withContext` (`set_config('app.user_id', ...)` and `set_config('app.user_role', ...)`), always from the session verified on the server.
+- Visitors can read only the public catalog: active services and barbers, hours, weekly schedules, active gallery, approved reviews and settings.
+- Customers can read only their own user, customer record and appointments.
+- Barbers can read only their own appointments, the customers they served, payments for their own appointments, their schedule and blocks.
+- Admins have full access. `audit_logs` is read/insert only, no delete.
+- `sessions` and `rate_limits` aren't reachable by the runtime role. They're only accessed through restricted `SECURITY DEFINER` functions.
 
-**Funções `SECURITY DEFINER`** (com `search_path` fixo e `EXECUTE` revogado de `public`): `auth_find_user`, `auth_register_client`, `auth_session_create/lookup/touch/delete`, `rate_limit_hit`, `get_busy_intervals`, `create_public_booking`, `lookup_booking`, `cancel_public_booking`, `reschedule_public_booking`, `is_within_schedule`.
+**Base `SECURITY DEFINER` functions** (fixed `search_path`, `EXECUTE` revoked from `public`): `auth_find_user`, `auth_register_client`, `auth_session_create/lookup/touch/delete`, `rate_limit_hit`, `get_busy_intervals`, `create_public_booking`, `lookup_booking`, `cancel_public_booking`, `reschedule_public_booking`, `is_within_schedule`.
 
 ---
 
-## Credenciais de demonstração
+## Demo credentials
 
-Criadas por `npm run db:seed` (senha única para todas): `Vertice@2026`
+Created by `npm run db:seed`. All accounts share the password `Vertice@2026`.
 
-| Papel | E-mail | Acesso |
+| Role | Email | Area |
 | --- | --- | --- |
-| Administrador | `admin@vertice.demo` | `/admin` |
-| Profissional | `rafael@vertice.demo` | `/barber` |
-| Cliente | `cliente@vertice.demo` | `/minha-conta` |
+| Admin | `admin@vertice.demo` | `/admin` |
+| Barber | `rafael@vertice.demo` | `/barber` |
+| Customer | `cliente@vertice.demo` | `/minha-conta` |
 
-> Esses dados existem apenas no ambiente de demonstração. Em produção, não rode o seed com dados fictícios como reais, troque a senha do admin, desative `demo_mode` nas configurações e remova os registros `is_demo`.
-
----
-
-## Segurança
-
-- **Senhas**: bcrypt com custo 12; nunca armazenadas em texto puro nem retornadas pela API.
-- **Sessões**: token aleatório de 256 bits, apenas o hash SHA-256 fica no banco (`sessions`), cookie `vertice_session` `HttpOnly`, `SameSite=Lax`, `Secure` em produção, validade de 7 dias, invalidação no logout e sessão rejeitada ao desativar o usuário.
-- **RBAC**: papéis `admin`, `barber`, `client` verificados em toda rota (`requireAuth`) e reforçados no banco pela RLS. Rotas `/admin/*`, `/barber/*` e `/minha-conta` protegidas nos layouts/páginas do servidor. Cada profissional só acessa a própria área; o cliente só acessa os próprios dados; o administrador não usa a área do profissional e vice-versa.
-- **Acesso do profissional**: login individual vinculado ao cadastro em `barbers`; desativar o profissional (ou o usuário) revoga as sessões ativas e bloqueia login; redefinição de senha pelo administrador invalida a anterior; troca de senha exige a senha atual.
-- **Recuperação de senha**: token aleatório de 256 bits, guardado apenas como hash SHA-256 em `password_reset_tokens` (sem acesso direto pela role de runtime), validade de 30 minutos, uso único; a resposta é sempre genérica (não revela se o e-mail existe) e o link nunca é devolvido pela API em produção.
-- **Idempotência e integridade financeira**: crédito, estorno, expiração e resgate de pontos passam por funções transacionais no banco com chaves únicas; saldo nunca fica negativo; notas e comentários de avaliações são imutáveis (trigger); recompensa com resgates vinculados não pode ser excluída.
-- **Gerenciamento do profissional**: cada operação do módulo exige a permissão individual correspondente (verificada em `requirePermission` na rota e nos triggers `barber_services_guard`, `barbers_self_guard`, `barber_gallery_guard` e `schedule_change_requests_guard` no banco) e usa o contexto RLS do próprio profissional (`app_barber_id()`), de modo que ele só lê e altera os próprios serviços, fotos, perfil, permissões e solicitações. Preço final, descontos e datas de promoção são recalculados e validados no servidor e no banco. O nome profissional só muda se `name_locked` estiver liberado. O profissional não altera pagamentos nem valores de agendamentos (trigger `appointments_barber_guard` grava `price_cents` e `duration_min` como snapshot no momento da contratação); `barber_change_history` é somente inserção/leitura para a role de runtime e registra valor anterior, valor novo e responsável. Uploads de imagem validam assinatura binária, tamanho máximo de 5 MB e, para profissionais, são restritos à pasta `barbeiros` do storage.
-- **CSRF**: toda mutação (`POST/PUT/PATCH/DELETE`) exige o cabeçalho `X-Requested-With: vertice-web` e `Origin`/`Referer` do mesmo host.
-- **Rate limiting**: persistido em banco por IP/e-mail/usuário (login por IP e por e-mail, cadastro, recuperação e redefinição de senha, agendamento, consulta, cancelamento, reagendamento, disponibilidade, resgate de recompensas, avaliações, denúncias e solicitações de folga).
-- **Validação**: todo dado é validado no servidor com Zod antes de qualquer operação; o navegador nunca é fonte de verdade. Preços, durações, status e vínculos são sempre recalculados/validados no servidor e no banco.
-- **SQL injection**: consultas parametrizadas em todas as chamadas; nenhuma concatenação de entrada de usuário.
-- **XSS**: React escapa conteúdo por padrão; não há `dangerouslySetInnerHTML`; URLs de imagem restritas a caminhos relativos ou `http(s)`.
-- **Auditoria**: operações relevantes (login, cadastro, CRUDs, mudanças de status, pagamentos, estornos, configurações) gravam em `audit_logs`.
-- **Erros**: mensagens amigáveis sem vazamento de stack; detalhes só no log do servidor.
+> These accounts exist only in the demo environment. In production, don't run the seed, change the admin password, turn off `demo_mode` in settings and remove the `is_demo` rows.
 
 ---
 
-## Regra de faturamento
+## Security
 
-Um agendamento **nunca** entra na receita confirmada por estar `confirmed` ou `completed`. A receita confirmada considera exclusivamente pagamentos com `status = 'paid'` registrados em `payments`; estornos (`status = 'refunded'`) saem da receita e aparecem em linha própria. Pagamentos só podem ser registrados em atendimentos `completed`, um por agendamento (índice único).
+- **Passwords**: bcrypt with cost 12. Never stored in plain text and never returned by the API.
+- **Sessions**: random 256-bit token; only its SHA-256 hash is stored in `sessions`. The `vertice_session` cookie is `HttpOnly`, `SameSite=Lax`, `Secure` in production, valid for 7 days. Logout invalidates it, and sessions are rejected when the user is disabled.
+- **RBAC**: roles `admin`, `barber` and `client` are checked on every route (`requireAuth`) and enforced again in the database by RLS. `/admin/*`, `/barber/*` and `/minha-conta` are protected in the server layouts/pages. A barber only reaches their own area, a customer only their own data, and an admin doesn't use the barber area or vice versa.
+- **Barber login**: individual account linked to the `barbers` record. Disabling the barber (or the user) revokes active sessions and blocks login. An admin password reset invalidates the old password. Changing your own password requires the current one.
+- **Password recovery**: random 256-bit token stored only as a SHA-256 hash in `password_reset_tokens` (not reachable by the runtime role), valid for 30 minutes, single use. The response is always generic and never reveals whether the email exists, and the link is never returned by the API in production.
+- **Idempotency and financial integrity**: earning, reversing, expiring and redeeming points go through transactional database functions with unique keys. The balance never goes negative. Review ratings and comments are immutable (trigger). A reward with linked redemptions can't be deleted.
+- **Barber self-management**: each operation requires the matching permission (checked by `requirePermission` in the route and by the triggers `barber_services_guard`, `barbers_self_guard`, `barber_gallery_guard` and `schedule_change_requests_guard` in the database) and runs under the barber's own RLS context (`app_barber_id()`), so they only read and change their own services, photos, profile, permissions and requests. Final price, discounts and promo dates are recalculated and validated on the server and in the database. The professional name only changes when `name_locked` is cleared. Barbers can't change payments or appointment values (`appointments_barber_guard` keeps `price_cents` and `duration_min` as a snapshot taken at booking time). `barber_change_history` is insert/read only for the runtime role and records old value, new value and who made the change. Image uploads check the binary signature and the 5 MB limit, and barber uploads are restricted to the `barbeiros` storage folder.
+- **CSRF**: every mutation (`POST/PUT/PATCH/DELETE`) requires the `X-Requested-With: vertice-web` header and a same-host `Origin`/`Referer`.
+- **Rate limiting**: stored in the database per IP/email/user for login (by IP and by email), registration, forgot/reset password, booking, lookup, cancel, reschedule, availability, reward redemption, reviews, reports and day-off requests.
+- **Validation**: all input is validated on the server with Zod before anything runs. The browser is never the source of truth. Prices, durations, statuses and links are always recalculated or checked on the server and in the database.
+- **SQL injection**: parameterized queries everywhere, no string concatenation with user input.
+- **XSS**: React escapes output by default, there is no `dangerouslySetInnerHTML`, and image URLs are limited to relative paths or `http(s)`.
+- **Audit**: relevant actions (login, registration, CRUDs, status changes, payments, refunds, settings) are written to `audit_logs`.
+- **Errors**: friendly messages without stack traces. Details stay in the server log.
 
 ---
 
-## Testes
+## Revenue rule
 
-Com o servidor no ar (`npm run dev` ou `npm run start`) e o banco populado:
+An appointment **never** counts as confirmed revenue just because it's `confirmed` or `completed`. Confirmed revenue only includes payments with `status = 'paid'` in `payments`. Refunds (`status = 'refunded'`) leave revenue and show on their own line. Payments can only be recorded for `completed` appointments, one per appointment (unique index).
+
+---
+
+## Tests
+
+With the server running (`npm run dev` or `npm run start`) and the database seeded:
 
 ```bash
-npm run test           # integração ponta a ponta via HTTP — sistema base (87 verificações)
-npm run test:rls       # segurança do banco via conexão direta com a role vertice_app (198 verificações)
-npm run test:expansion # integração ponta a ponta da expansão via HTTP (287 verificações)
-npm run test:barber    # integração ponta a ponta do módulo do profissional via HTTP (214 verificações)
+npm run test           # end-to-end integration over HTTP, base system (87 checks)
+npm run test:rls       # database security via direct connection as vertice_app (198 checks)
+npm run test:expansion # end-to-end integration of the expansion over HTTP (287 checks)
+npm run test:barber    # end-to-end integration of the barber module over HTTP (214 checks)
 npm run typecheck      # TypeScript
-npm run build          # build de produção
+npm run build          # production build
 ```
 
-**`npm run test`** (`scripts/test-integration.mjs`) exercita as APIs reais (cookies, CSRF, RBAC) e ao final remove os registros de QA usando `DIRECT_DATABASE_URL`:
-1. autenticação, cadastro, sessão, CSRF, login, permissões por papel;
-2. criação de cliente, serviço e barbeiro (com login e agenda) pelo admin;
-3. agendamento público: disponibilidade, criação, conflito, horário passado, fora do expediente, multi-profissional, consulta por código, reagendamento e cancelamento;
-4. agenda administrativa: criação manual, reagendamento e transições de status;
-5. pagamentos, estornos e integridade do faturamento;
-6. painel do profissional: transições de status e isolamento;
-7. bloqueios de agenda (folga/férias);
+**`npm run test`** (`scripts/test-integration.mjs`) hits the real APIs (cookies, CSRF, RBAC) and removes its QA records at the end using `DIRECT_DATABASE_URL`:
+1. auth, registration, session, CSRF, login, role permissions;
+2. admin creates a customer, a service and a barber (with login and schedule);
+3. public booking: availability, creation, conflict, past time, outside business hours, multiple barbers, lookup by code, reschedule and cancel;
+4. admin schedule: manual creation, reschedule and status transitions;
+5. payments, refunds and revenue integrity;
+6. barber panel: status transitions and isolation;
+7. schedule blocks (day off/vacation);
 8. logout.
 
-**`npm run test:rls`** (`scripts/test-rls.mjs`) conecta direto como `vertice_app` e verifica RLS forçada (27 tabelas), isolamento por visitante/cliente/profissional/admin, tentativas de escrita indevida, escalação de papel, superfície das funções `SECURITY DEFINER` (fidelidade, avaliações, denúncias, solicitações, recuperação de senha), efeitos e idempotência das funções de negócio em transações revertidas e a moderação administrativa sem adulteração de notas. Inclui o isolamento do módulo do profissional: permissões, galeria (leitura pública só de fotos visíveis e de profissional ativo), histórico somente leitura/inserção e solicitações de jornada. Não deixa resíduos no banco.
+**`npm run test:rls`** (`scripts/test-rls.mjs`) connects directly as `vertice_app` and checks forced RLS (27 tables), isolation for visitor/customer/barber/admin, disallowed writes, role escalation, the surface of `SECURITY DEFINER` functions (loyalty, reviews, reports, requests, password reset), effects and idempotency of business functions in rolled-back transactions, and admin moderation that doesn't alter ratings. It also covers the barber module isolation: permissions, gallery (public reads only visible photos of active barbers), read/insert-only history and schedule requests. It leaves nothing behind in the database.
 
-**`npm run test:expansion`** (`scripts/test-expansion.mjs`) exercita via HTTP todos os fluxos da expansão e remove os dados de QA ao final (restaurando as configurações originais):
-1. cadastro, login, logout, CSRF, recuperação/redefinição de senha (token com hash, uso único, expiração), preferências e troca de senha do cliente;
-2. agendamentos do cliente: listagem própria, isolamento entre clientes, reagendamento e cancelamento pelas regras da loja;
-3. fidelidade: crédito após pagamento, bloqueio de crédito duplicado, estorno e bloqueio de estorno duplicado, resgate idempotente, saldo insuficiente, recompensa inativa/indisponível, uso/cancelamento de resgate com devolução, ajustes administrativos, categorias e progressão, desativação do programa;
-4. avaliações: criação, unicidade por atendimento, bloqueio para não concluídos/cancelados/alheios, validações, médias públicas e por profissional, moderação sem alterar médias, respostas, denúncias, imutabilidade no banco e anonimização por preferência;
-5. área do barbeiro: login individual, isolamento de agenda e dados entre profissionais, transições de status, folgas/férias/bloqueios com aprovação/recusa e efeito na disponibilidade, perfil, troca de senha, desativação/reativação e redefinição pelo administrador, 12 verificações de RBAC cruzado, comissões e desempenho calculados no backend.
+**`npm run test:expansion`** (`scripts/test-expansion.mjs`) runs every expansion flow over HTTP and removes its QA data at the end (restoring the original settings):
+1. customer registration, login, logout, CSRF, forgot/reset password (hashed token, single use, expiry), preferences and password change;
+2. customer appointments: own list, isolation between customers, reschedule and cancel under shop rules;
+3. loyalty: earn after payment, duplicate earn blocked, reversal and duplicate reversal blocked, idempotent redemption, insufficient balance, inactive/unavailable reward, use/cancel redemption with refund, admin adjustments, tiers and progression, program disabled;
+4. reviews: creation, one per appointment, blocked for incomplete/cancelled/other customers' appointments, validations, public and per-barber averages, moderation without changing averages, replies, reports, database immutability and anonymization by preference;
+5. barber area: individual login, isolation of schedule and data between barbers, status transitions, day off/vacation/blocks with approval/rejection and effect on availability, profile, password change, disabling/reactivating and admin reset, 12 cross-RBAC checks, commissions and performance calculated on the backend.
 
-**`npm run test:barber`** (`scripts/test-barber-management.mjs`) exercita via HTTP o módulo de gerenciamento personalizado do profissional e remove os dados de QA ao final (restaurando perfil, permissões, jornada, preços e nome de usuário):
-1. RBAC: profissional não acessa rotas administrativas nem dados de outro profissional;
-2. Meus Serviços: criação, validações, edição, vínculo a serviço do catálogo, ocultar/desativar/reativar;
-3. Preços e Descontos: percentual, fixo, preço promocional, vigência agendada, promoções inválidas e incoerentes com o preço base;
-4. Preservação do preço contratado: agendamento grava snapshot de preço e duração; mudança posterior de preço não altera o agendamento nem a consulta por código; serviço com agendamento não pode ser excluído; serviço oculto sai do site e do agendamento;
-5. Galeria: envio, edição, substituição, foto principal sincronizada com o perfil, visibilidade na página pública, bloqueio de fotos de outro profissional, limite de 24 fotos e exclusão;
-6. Perfil público: edição, validações de links, bloqueio/desbloqueio do nome pelo administrador, página pública com promoção ativa, botão de agendamento e 404 para perfil inexistente;
-7. Permissões individuais: payload inválido, todas bloqueadas (403 em todas as operações), liberação de cada permissão isoladamente;
-8. Disponibilidade: conflito com agendamento existente (409 com detalhes), cancelamento, recusa com motivo e aprovação administrativa com revalidação de conflitos;
-9. Histórico de alterações: preço anterior/novo, desconto estruturado, descrição, nome, fotos, perfil, jornada e responsável, além da consulta administrativa por categoria;
-10. Páginas: área do profissional, painel administrativo, site público (`/`, `/servicos`, `/agendar`, `/barbeiros/[slug]`).
+**`npm run test:barber`** (`scripts/test-barber-management.mjs`) runs the self-management module over HTTP and removes its QA data at the end (restoring profile, permissions, schedule, prices and user name):
+1. RBAC: a barber can't reach admin routes or another barber's data;
+2. My Services: creation, validations, editing, linking a catalog service, hide/disable/re-enable;
+3. Prices and Discounts: percentage, fixed, promo price, scheduled promo, invalid promos and promos that don't fit the base price;
+4. Agreed price preserved: booking stores the price and duration snapshot; a later price change doesn't touch the appointment or lookup by code; a service with appointments can't be deleted; a hidden service disappears from the site and from booking;
+5. Gallery: upload, edit, replace, profile photo kept in sync with the profile, visibility on the public page, other barber's photos blocked, 24-photo limit and delete;
+6. Public profile: editing, link validations, admin name lock/unlock, public page with active promo, booking button and 404 for unknown profiles;
+7. Individual permissions: invalid payload, all locked (403 on every operation), each permission unlocked on its own;
+8. Availability: conflict with an existing appointment (409 with details), cancel, reject with reason and admin approval with conflict recheck;
+9. Change history: old/new price, structured discount, description, name, photos, profile, schedule and actor, plus admin view filtered by category;
+10. Pages: barber area, admin panel and public site (`/`, `/servicos`, `/agendar`, `/barbeiros/[slug]`).
 
 ---
 
 ## Scripts
 
-| Comando | Descrição |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Servidor de desenvolvimento na porta 3000. |
-| `npm run build` / `npm run start` | Build e execução em produção. |
-| `npm run typecheck` | Verificação de tipos TypeScript. |
-| `npm run db:start` / `db:stop` / `db:status` | Controla o cluster PostgreSQL local (`.pgdata`, porta 54329). |
-| `npm run db:migrate` | Aplica migrações pendentes em `db/migrations`. |
-| `npm run db:seed` | Popula dados de demonstração. **Atenção:** trunca as tabelas de conteúdo antes de popular — não use em produção. |
-| `npm run db:reset` | Recria o schema `public`, migra e roda o seed. |
-| `npm run test` | Teste de integração ponta a ponta (sistema base). |
-| `npm run test:rls` | Teste de segurança (RLS e funções) direto no banco. |
-| `npm run test:expansion` | Teste de integração ponta a ponta da expansão (cliente, fidelidade, avaliações, barbeiro). |
-| `npm run test:barber` | Teste de integração ponta a ponta do módulo de gerenciamento personalizado do profissional. |
+| `npm run dev` | Dev server on port 3000. |
+| `npm run build` / `npm run start` | Production build and start. |
+| `npm run typecheck` | TypeScript type check. |
+| `npm run db:start` / `db:stop` / `db:status` | Manage the local PostgreSQL cluster (`.pgdata`, port 54329). |
+| `npm run db:migrate` | Apply pending migrations in `db/migrations`. |
+| `npm run db:seed` | Load demo data. **Warning:** truncates content tables first. Don't use it in production. |
+| `npm run db:reset` | Recreate the `public` schema, migrate and seed. |
+| `npm run test` | End-to-end integration test (base system). |
+| `npm run test:rls` | Security test (RLS and functions) directly on the database. |
+| `npm run test:expansion` | End-to-end integration test of the expansion (customer, loyalty, reviews, barber). |
+| `npm run test:barber` | End-to-end integration test of the barber self-management module. |
 
 ---
 
-## Implantação em produção (Supabase / PostgreSQL gerenciado)
+## Production deployment (Supabase / managed PostgreSQL)
 
-1. **Banco**: crie o projeto (Supabase ou outro PostgreSQL gerenciado) e aplique `db/migrations/001_initial.sql`, `002_expansion.sql`, `003_barber_management.sql` e `004_barber_service_description_fix.sql` com uma conexão administrativa (`DIRECT_DATABASE_URL`). No Supabase, as migrações criam as policies para a role `vertice_app`; crie essa role com senha forte e `NOBYPASSRLS` (ou aponte `DATABASE_URL` para um usuário sem privilégios de bypass, ajustando os `GRANT`/policies para o nome da role).
-2. **Conexões**: use a URL do pooler (porta 6543 no Supabase) em `DATABASE_URL` e a conexão direta em `DIRECT_DATABASE_URL` apenas para migrações.
-3. **Ambiente**: defina `APP_SECRET` longo e aleatório, `DB_POOL_MAX` adequado ao pooler; para recuperação de senha por e-mail, configure `RESEND_API_KEY`, `MAIL_FROM` e `APP_URL` (sem eles o link só é registrado no log do servidor); nunca versione `.env.local`.
-4. **Storage**: configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_STORAGE_BUCKET` para uploads persistentes (em ambientes serverless o disco local é efêmero).
-5. **Dados iniciais**: em produção, não rode `db:seed`. Crie o administrador e as configurações reais pelo painel/script próprio e mantenha `demo_mode = false`.
-6. **Build**: `npm run build` e `npm run start` (ou plataforma compatível com Next.js). Sirva sempre em HTTPS (o cookie de sessão passa a usar `Secure` automaticamente).
-7. **Verificação**: rode `npm run test:rls` apontando para o banco novo (com dados reais de demonstração apenas em ambiente de homologação) e `npm run test` contra a URL de homologação.
+1. **Database**: create the project (Supabase or another managed PostgreSQL) and apply `db/migrations/001_initial.sql`, `002_expansion.sql`, `003_barber_management.sql` and `004_barber_service_description_fix.sql` using an admin connection (`DIRECT_DATABASE_URL`). On Supabase, the migrations create policies for the role `vertice_app`. Create that role with a strong password and `NOBYPASSRLS`, or point `DATABASE_URL` at a user without bypass privileges and adjust the `GRANT`s and policies to that role name.
+2. **Connections**: use the pooler URL (port 6543 on Supabase) for `DATABASE_URL` and the direct connection for `DIRECT_DATABASE_URL`, migrations only.
+3. **Environment**: set `APP_SECRET` to a long random string and pick a `DB_POOL_MAX` that fits the pooler. For password reset emails, configure `RESEND_API_KEY`, `MAIL_FROM` and `APP_URL` (without them the link is only written to the server log). Never commit `.env.local`.
+4. **Storage**: set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_STORAGE_BUCKET` for persistent uploads, since local disk is ephemeral on serverless hosts.
+5. **Initial data**: don't run `db:seed` in production. Create the real admin and settings through the panel or your own script and keep `demo_mode = false`.
+6. **Build**: `npm run build` then `npm run start` (or any Next.js-compatible host). Always serve over HTTPS; the session cookie switches to `Secure` automatically.
+7. **Check**: run `npm run test:rls` against the new database (only with demo data in a staging environment) and `npm run test` against the staging URL.
 
 ---
 
-## Backup e recuperação
+## Backup and recovery
 
-- **Dump lógico** (recomendado antes de cada migração e diariamente):
+- **Logical dump** (before every migration and daily):
   ```bash
   pg_dump "$DIRECT_DATABASE_URL" --format=custom --file=backup-vertice-$(date +%Y%m%d).dump
   ```
-- **Restauração**:
+- **Restore**:
   ```bash
-  pg_restore --clean --if-exists --no-owner --role=postgres --dbname="$DIRECT_DATABASE_URL" backup-vertice-AAAAMMDD.dump
+  pg_restore --clean --if-exists --no-owner --role=postgres --dbname="$DIRECT_DATABASE_URL" backup-vertice-YYYYMMDD.dump
   ```
-- **PITR / backups automáticos**: no Supabase, habilite backups diários e Point-in-Time Recovery no plano; em PostgreSQL próprio, habilite `archive_mode`/`archive_command` (WAL) e `pg_basebackup` periódico.
-- **Recomendação operacional**: guarde backups fora do servidor (criptografados), teste a restauração periodicamente em um banco separado e mantenha retenção mínima de 7 diários + 4 semanais.
-- Após restaurar, rode `npm run db:migrate` para confirmar que o schema está na versão esperada e `npm run test:rls` para validar as políticas.
+- **PITR and automated backups**: on Supabase, enable daily backups and Point-in-Time Recovery on your plan. On self-hosted PostgreSQL, enable `archive_mode`/`archive_command` (WAL) and run `pg_basebackup` regularly.
+- **Operations advice**: keep encrypted backups off the server, test a restore now and then on a separate database, and keep at least 7 daily and 4 weekly copies.
+- After a restore, run `npm run db:migrate` to confirm the schema is at the expected version and `npm run test:rls` to validate the policies.
 
 ---
 
-## LGPD e minimização de dados
+## LGPD and data minimization
 
-- Coleta apenas os dados necessários para o atendimento: nome, e-mail, telefone e observações opcionais; clientes sem conta não têm senha.
-- Dados financeiros restritos a administrador e ao profissional dono do atendimento.
-- Endpoints públicos de disponibilidade e bloqueios expõem somente intervalos (`kind`, `start_at`, `end_at`), nunca dados de clientes.
-- Consulta de reserva exige código + contato usado na reserva; respostas mascaram dados de contato.
-- Logs de auditoria não armazenam senhas nem tokens; tokens de sessão e de recuperação de senha são guardados apenas como hash.
-- Preferências de comunicação (e-mail, WhatsApp, promoções) e privacidade (`pref_public_reviews`) ficam no próprio cadastro do usuário e são respeitadas pelo backend; o cliente pode desativar a exibição do nome abreviado nas avaliações públicas, que passam a exibir "Cliente Vértice".
-- Avaliações públicas exibem apenas notas, comentário, serviço, profissional e data — nunca e-mail, telefone ou nome completo; comentários ocultos pela moderação deixam de ser expostos.
-- Exclusão de cliente com histórico é bloqueada por integridade (`ON DELETE RESTRICT`); a orientação é anonimizar/desativar em vez de excluir, preservando registros financeiros.
-- Política de privacidade publicada em `/privacidade`.
+- Only the data needed to serve the customer is collected: name, email, phone and optional notes. Customers without an account have no password.
+- Financial data is limited to admins and the barber who did the appointment.
+- Public availability and block endpoints expose only intervals (`kind`, `start_at`, `end_at`), never customer data.
+- Booking lookup requires the code plus the contact used at booking, and responses mask contact details.
+- Audit logs don't store passwords or tokens. Session and password reset tokens are stored only as hashes.
+- Communication preferences (email, WhatsApp, promotions) and privacy (`pref_public_reviews`) live on the user record and are respected by the backend. Customers can hide their short name on public reviews, which then show "Cliente Vértice".
+- Public reviews show only ratings, comment, service, barber and date, never email, phone or full name. Comments hidden by moderation are no longer exposed.
+- Deleting a customer with history is blocked by integrity rules (`ON DELETE RESTRICT`). The recommended path is to anonymize or deactivate instead, so financial records stay intact.
+- Privacy policy page at `/privacidade`.
