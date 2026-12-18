@@ -31,7 +31,7 @@ export function AuthShell({ kicker, title, subtitle, image = '/images/atelier.jp
 
         <div className="relative z-10 max-w-lg">
           <p className="kicker text-copper-soft">Conta única</p>
-          <p className="mt-5 text-[clamp(2rem,3.1vw,2.9rem)] font-semibold leading-[1.02] tracking-[-0.045em]">
+          <p className="mt-5 text-[clamp(2rem,3.1vw,2.9rem)] font-semibold leading-[1.14] tracking-[-0.045em]">
             Horários, reservas
             <br />
             e histórico
@@ -68,7 +68,7 @@ export function AuthShell({ kicker, title, subtitle, image = '/images/atelier.jp
         <div className="flex flex-1 items-center py-10">
           <div className="w-full max-w-[440px] lg:mx-auto">
             <span className="kicker text-copper-deep">{kicker}</span>
-            <h1 className="mt-3 text-[clamp(2rem,4vw,2.7rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-ink">{title}</h1>
+            <h1 className="mt-3 text-[clamp(2rem,4vw,2.7rem)] font-semibold leading-[1.14] tracking-[-0.045em] text-ink">{title}</h1>
             {subtitle ? <p className="mt-3 text-[14px] leading-relaxed text-ink/55">{subtitle}</p> : null}
             <div className="mt-8">{children}</div>
           </div>

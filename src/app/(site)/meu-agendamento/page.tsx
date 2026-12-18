@@ -29,7 +29,7 @@ export default async function MyBookingPage() {
               <span className="h-px w-9 bg-copper" />
               <span className="kicker">Minha reserva</span>
             </div>
-            <h1 className="mt-5 text-[clamp(2.5rem,5.8vw,4.6rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
+            <h1 className="mt-5 text-[clamp(2.5rem,5.8vw,4.6rem)] font-semibold leading-[1.06] tracking-[-0.05em]">
               Consulte, reagende
               <br />
               <span className="font-serif font-normal italic text-copper-soft">ou cancele.</span>

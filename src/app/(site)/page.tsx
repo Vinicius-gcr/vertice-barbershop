@@ -54,7 +54,7 @@ export default async function HomePage() {
             </Reveal>
 
             <Reveal delay={90}>
-              <h1 className="mt-7 text-[clamp(3.35rem,8.4vw,7.7rem)] font-semibold leading-[0.92] tracking-[-0.055em] text-paper">
+              <h1 className="mt-7 text-[clamp(3.35rem,8.4vw,7.7rem)] font-semibold leading-[1.04] tracking-[-0.055em] text-paper">
                 Corte, barba
                 <br />
                 e <span className="font-serif font-normal italic tracking-[-0.03em] text-copper-soft">boa conversa.</span>
@@ -554,7 +554,7 @@ export default async function HomePage() {
                 <span className="h-px w-7 bg-ink/15" />
                 <span className="kicker text-ink/40">Confirmação imediata</span>
               </div>
-              <h2 className="mt-5 max-w-3xl text-[clamp(2.4rem,5.4vw,5rem)] font-semibold leading-[0.98] tracking-[-0.05em] text-ink">
+              <h2 className="mt-5 max-w-3xl text-[clamp(2.4rem,5.4vw,5rem)] font-semibold leading-[1.12] tracking-[-0.05em] text-ink">
                 Escolheu?<br /><span className="font-serif font-normal italic text-copper-deep">Já pode agendar.</span>
               </h2>
             </div>

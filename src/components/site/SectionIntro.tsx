@@ -23,7 +23,7 @@ export function SectionIntro({ index, label, title, description, tone = 'light',
         </div>
         <h2
           className={cn(
-            'mt-6 text-[clamp(2.15rem,4.6vw,4.15rem)] font-semibold tracking-[-0.045em] leading-[1.02] text-balance',
+            'mt-6 text-[clamp(2.15rem,4.6vw,4.15rem)] font-semibold tracking-[-0.045em] leading-[1.14] text-balance',
             isDark ? 'text-paper' : 'text-ink',
           )}
         >
