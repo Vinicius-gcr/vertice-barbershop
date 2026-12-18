@@ -43,7 +43,7 @@ export default async function BookingConfirmationPage({ params, searchParams }: 
                 <span className="h-px w-9 bg-copper" />
                 <span className="kicker">Reserva {parsed.data}</span>
               </div>
-              <h1 className="mt-5 text-[clamp(2.4rem,5.4vw,4.4rem)] font-semibold leading-[1.06] tracking-[-0.05em]">
+              <h1 className="mt-5 text-[clamp(2.4rem,5.4vw,4.4rem)] font-semibold leading-[1.06] tracking-[-0.02em]">
                 Seu horário
                 <br />
                 <span className="font-serif font-normal italic text-copper-soft">nesta página.</span>

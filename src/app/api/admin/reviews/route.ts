@@ -4,6 +4,7 @@ import { withContext } from '@/lib/db';
 import { unprocessable } from '@/lib/errors';
 import { writeAudit } from '@/lib/audit';
 import { mapReview } from '@/lib/data';
+import { fetchCurrentEstablishmentId } from '@/lib/establishment';
 import { reviewSchema } from '@/lib/validation';
 import type { AdminReview } from '@/types/admin';
 
@@ -28,10 +29,11 @@ export const POST = route(async (req) => {
       const exists = await db.query('select 1 from services where id = $1', [input.serviceId]);
       if (exists.rowCount === 0) throw unprocessable('Serviço não encontrado.', { fieldErrors: { serviceId: 'Serviço não encontrado.' } });
     }
+    const establishmentId = await fetchCurrentEstablishmentId(db);
     const inserted = await db.query<{ id: string }>(
-      `insert into reviews (client_name, rating, comment, service_id, approved, featured, is_demo)
-       values ($1, $2, $3, $4, $5, $6, false) returning id`,
-      [input.clientName, input.rating, input.comment, input.serviceId ?? null, input.approved, input.featured],
+      `insert into reviews (establishment_id, client_name, rating, comment, service_id, approved, featured, is_demo)
+       values ($1, $2, $3, $4, $5, $6, $7, false) returning id`,
+      [establishmentId, input.clientName, input.rating, input.comment, input.serviceId ?? null, input.approved, input.featured],
     );
     const id = inserted.rows[0].id;
     await writeAudit(db, auth, {

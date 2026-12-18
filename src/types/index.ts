@@ -95,10 +95,58 @@ export type BarberSchedule = {
   breakEnd: string | null;
 };
 
+export type Establishment = {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  logoUrl: string | null;
+  coverUrl: string | null;
+  colorPrimary: string;
+  colorSecondary: string;
+  colorDeep: string;
+  addressStreet: string;
+  addressNumber: string;
+  addressComplement: string;
+  addressNeighborhood: string;
+  addressCity: string;
+  addressState: string;
+  addressPostalCode: string;
+  phone: string;
+  whatsapp: string;
+  email: string;
+  instagram: string;
+  facebook: string;
+  tiktok: string;
+  publicPageEnabled: boolean;
+  showAbout: boolean;
+  showServices: boolean;
+  showGallery: boolean;
+  showTeam: boolean;
+  showReviews: boolean;
+  showContact: boolean;
+  active: boolean;
+};
+
 export type Settings = {
+  establishmentId: string;
+  slug: string;
   businessName: string;
   tagline: string;
+  description: string;
   logoUrl: string | null;
+  coverUrl: string | null;
+  colorPrimary: string;
+  colorSecondary: string;
+  colorDeep: string;
+  publicPageEnabled: boolean;
+  showAbout: boolean;
+  showServices: boolean;
+  showGallery: boolean;
+  showTeam: boolean;
+  showReviews: boolean;
+  showContact: boolean;
   addressStreet: string;
   addressNumber: string;
   addressComplement: string;

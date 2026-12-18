@@ -6,6 +6,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { conflict } from '@/lib/errors';
 import { barberGalleryCreateSchema } from '@/lib/validation';
 import { requireBarberSelf } from '@/lib/barber-data';
+import { fetchCurrentEstablishmentId } from '@/lib/establishment';
 import {
   BARBER_GALLERY_LIMIT, fetchBarberGallery, logBarberChange, mapBarberGalleryRow,
   requirePermission,
@@ -45,10 +46,11 @@ export const POST = route(async (req) => {
       throw conflict('GALLERY_LIMIT_REACHED', `Limite de ${BARBER_GALLERY_LIMIT} fotografias na galeria atingido. Exclua uma imagem antes de adicionar outra.`);
     }
 
+    const establishmentId = await fetchCurrentEstablishmentId(client);
     const inserted = await client.query(
-      `insert into barber_gallery (barber_id, image_url, description, category, featured, visible, sort_order)
-       values ($1, $2, $3, $4, $5, $6, $7) returning *`,
-      [barber.id, input.imageUrl, input.description, input.category, input.featured, input.visible, countRes.rows[0]?.next_order ?? 1],
+      `insert into barber_gallery (establishment_id, barber_id, image_url, description, category, featured, visible, sort_order)
+       values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+      [establishmentId, barber.id, input.imageUrl, input.description, input.category, input.featured, input.visible, countRes.rows[0]?.next_order ?? 1],
     );
     const row = inserted.rows[0];
 

@@ -677,7 +677,7 @@ async function main() {
       const need = Math.max(0, 24 - countRow.count);
       for (let i = 0; i < need; i += 1) {
         await direct.query(
-          "insert into barber_gallery (barber_id, image_url, description, category, sort_order) values ($1, '/images/qa-limite.jpg', 'QA Barbeiro Limite', 'QA', $2)",
+          "insert into barber_gallery (establishment_id, barber_id, image_url, description, category, sort_order) select b.establishment_id, $1, '/images/qa-limite.jpg', 'QA Barbeiro Limite', 'QA', $2 from barbers b where b.id = $1",
           [state.rafaelId, 100 + i],
         );
       }

@@ -1,5 +1,6 @@
 import { getAuth } from '@/lib/auth';
 import { getSettings, getSiteData } from '@/lib/data';
+import { brandThemeStyle } from '@/lib/theme';
 import { Header } from '@/components/site/Header';
 import { Footer } from '@/components/site/Footer';
 import { WhatsAppButton } from '@/components/site/WhatsAppButton';
@@ -14,7 +15,7 @@ async function SiteFooter() {
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [auth, settings] = await Promise.all([getAuth(), getSettings()]);
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col" style={brandThemeStyle(settings)}>
       <Header
         businessName={settings.businessName}
         logoUrl={settings.logoUrl}

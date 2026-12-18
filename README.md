@@ -18,6 +18,7 @@ Live at https://vertice-barbershop.vercel.app
 - [Local setup](#local-setup)
 - [Environment variables](#environment-variables)
 - [Database](#database)
+- [Multi-establishment structure](#multi-establishment-structure)
 - [Demo credentials](#demo-credentials)
 - [Security](#security)
 - [Revenue rule](#revenue-rule)
@@ -94,7 +95,7 @@ A module inside the barber area to manage their own presentation, services, pric
 - **Day-off requests** (`/admin/solicitacoes`): approve or reject (with a reason) barber requests. Approving a day off or vacation creates the schedule block and reports the appointments inside that period. This page also lists schedule change requests from the self-management module, and approval rechecks conflicts.
 - **Barber permissions and history**: in each barber's record the admin controls the seven self-management permissions and views the change history (prices, discounts, services, photos, profile, schedule and permissions), with a category filter.
 - **Finance**: record payments (Pix, cash, credit card, debit card, other), refunds, confirmed revenue by period and by payment method, revenue per barber, list of amounts to be received and transaction history.
-- **Gallery**, **Testimonials** (moderation/approval and featured) and **Settings** (name, logo, address, contact, WhatsApp, social links, opening hours, cancel/reschedule rules, lead time, slot interval, auto-confirm, demo mode and timezone).
+- **Gallery**, **Testimonials** (moderation/approval and featured) and **Settings** (name, logo, address, contact, WhatsApp, social links, description, cover image, three brand colors, individual page switches, opening hours, cancel/reschedule rules, lead time, slot interval, auto-confirm, demo mode and timezone).
 - Image uploads check the binary signature (JPG/PNG/WEBP). Files go to Supabase Storage when configured, otherwise to local `public/uploads`.
 
 ---
@@ -146,7 +147,11 @@ db/migrations/001_initial.sql   base schema: tables, RLS, functions and grants
 db/migrations/002_expansion.sql loyalty, reviews, barber login and password reset (tables, functions, RLS)
 db/migrations/003_barber_management.sql barber self-management (offers, permissions, gallery, history, schedule)
 db/migrations/004_barber_service_description_fix.sql fix for empty description in barber_create_service
+db/migrations/005_revoke_sessions_on_password_change.sql session invalidation on password change
+db/migrations/006_privilege_hardening.sql revokes public EXECUTE on helper and trigger functions
+db/migrations/007_establishments.sql establishments table and establishment_id on catalog tables
 scripts/               local database, migration, seed, tests
+docs/estabelecimentos.md  multi-establishment groundwork notes (Portuguese)
 ```
 
 Every API response uses the envelope `{ data }` on success and `{ error: { code, message, details? } }` on failure.
@@ -219,6 +224,9 @@ Migrations live in `db/migrations/` and are applied in order by `scripts/migrate
 - `002_expansion.sql`: loyalty, reviews, reports, barber availability requests and password reset.
 - `003_barber_management.sql`: barber self-management. Per-barber offers in `barber_services` (price, duration, description, photo, visibility and promo), individual permissions, barber gallery, change history, schedule change requests and transactional functions to create/delete services and snapshot the price on booking.
 - `004_barber_service_description_fix.sql`: fixes `barber_create_service` so an empty description is stored as `''` (the column is `NOT NULL`).
+- `005_revoke_sessions_on_password_change.sql`: invalidates sessions when a password changes.
+- `006_privilege_hardening.sql`: revokes `EXECUTE` from `public` on RLS helper and trigger functions, granting it back to `vertice_app` only.
+- `007_establishments.sql`: creates `establishments`, moves profile/address/contact from `settings` into it, adds `establishment_id` to catalog tables and redefines `barber_create_service`. See [Multi-establishment structure](#multi-establishment-structure).
 
 **Barber module (`003_barber_management.sql`)**
 - New tables with RLS enabled and forced: `barber_permissions` (one row per barber; no row means all permissions are allowed), `barber_gallery` (photos with description, category, featured flag, visibility and profile photo), `barber_change_history` (insert/read only; the runtime role has no UPDATE/DELETE) and `schedule_change_requests` (`pending → approved/rejected/cancelled`).
@@ -228,7 +236,7 @@ Migrations live in `db/migrations/` and are applied in order by `scripts/migrate
 - `SECURITY DEFINER` functions: `barber_create_service`, `barber_delete_service` (`service_has_appointments` when appointments are linked) and an updated `create_public_booking` that requires an active, visible offer and stores the agreed price and duration snapshot.
 - Guard triggers: `barbers_self_guard` (blocks name changes while `name_locked` is set and blocks admin fields from barbers), `barber_services_guard` (barbers can only touch their own links, promotions are validated and price changes are blocked without permission), `appointments_barber_guard` (barbers can't change values or payment data on appointments), `barber_gallery_guard` (photo ownership and the 24-photo limit), `schedule_change_requests_guard` (status flow and request ownership).
 
-**Tables**: `users`, `clients`, `barbers`, `services`, `barber_services`, `business_hours`, `barber_schedules`, `schedule_blocks`, `appointments`, `payments`, `settings`, `reviews`, `gallery_items`, `sessions`, `audit_logs`, `rate_limits`, plus from the expansion: `password_reset_tokens`, `rewards`, `reward_redemptions`, `loyalty_transactions`, `appointment_reviews`, `review_reports`, `availability_requests`. The expansion also adds columns to existing tables: communication and privacy preferences on `users` (`pref_email_reminders`, `pref_whatsapp_reminders`, `pref_promotions`, `pref_public_reviews`), individual commission on `barbers` (`commission_percent`), and loyalty settings, tier thresholds/benefits and default commission on `settings`. The barber module adds `barber_permissions`, `barber_gallery`, `barber_change_history` and `schedule_change_requests`, plus the offer/promo columns on `barber_services` described above.
+**Tables**: `users`, `clients`, `barbers`, `services`, `barber_services`, `business_hours`, `barber_schedules`, `schedule_blocks`, `appointments`, `payments`, `settings`, `reviews`, `gallery_items`, `sessions`, `audit_logs`, `rate_limits`, plus from the expansion: `password_reset_tokens`, `rewards`, `reward_redemptions`, `loyalty_transactions`, `appointment_reviews`, `review_reports`, `availability_requests`, plus from the establishments migration: `establishments`. The expansion also adds columns to existing tables: communication and privacy preferences on `users` (`pref_email_reminders`, `pref_whatsapp_reminders`, `pref_promotions`, `pref_public_reviews`), individual commission on `barbers` (`commission_percent`), and loyalty settings, tier thresholds/benefits and default commission on `settings`. The barber module adds `barber_permissions`, `barber_gallery`, `barber_change_history` and `schedule_change_requests`, plus the offer/promo columns on `barber_services` described above. Migration 007 adds `establishment_id` to `services`, `barbers`, `gallery_items`, `reviews`, `rewards`, `barber_gallery` and `business_hours`, and links `settings` to `establishments` (profile, address and contact columns moved to `establishments`).
 
 **Expansion (`002_expansion.sql`)**
 - Every new table has RLS enabled and forced.
@@ -260,6 +268,22 @@ Migrations live in `db/migrations/` and are applied in order by `scripts/migrate
 **Base `SECURITY DEFINER` functions** (fixed `search_path`, `EXECUTE` revoked from `public`): `auth_find_user`, `auth_register_client`, `auth_session_create/lookup/touch/delete`, `rate_limit_hit`, `get_busy_intervals`, `create_public_booking`, `lookup_booking`, `cancel_public_booking`, `reschedule_public_booking`, `is_within_schedule`.
 
 **Function privileges (migration `006_privilege_hardening.sql`)**. PostgreSQL grants `EXECUTE` on new functions to `public` by default, so the helper functions (`app_role`, `app_user_id`, `app_user_role`, `app_barber_id`, `app_client_id`, `normalize_digits`) and the trigger functions (`set_updated_at`, `appointments_prepare`, `appointments_barber_guard`, `appointment_reviews_guard`, `barbers_self_guard`, `barber_services_guard`, `barber_gallery_guard`, `schedule_change_requests_guard`) were left callable by any role until this migration. They are now revoked from `public` and granted to the runtime role only. Some of them are `SECURITY DEFINER`, and a trigger does not need the role that runs the statement to hold `EXECUTE` on the function, so normal writes are unaffected: the goal is that no other role in the database can call a definer function directly.
+
+---
+
+## Multi-establishment structure
+
+The platform is prepared to host more than one barbershop inside the same application, repository and codebase. This is groundwork for a future step only: no individual establishment pages are published yet, and the Vértice site works as before.
+
+- Migration `007_establishments.sql` creates the `establishments` table with slug, trade name, tagline, description, logo, cover image, three brand colors (`#rrggbb`), address fields, contact links, `public_page_enabled` and one presentation flag per section (`show_about`, `show_services`, `show_gallery`, `show_team`, `show_reviews`, `show_contact`). RLS is enabled and forced: visitors read active rows, only admins write, and the runtime role has `select` and `update`.
+- The current Vértice data was copied into the default row `slug = 'vertice'`. Services, barbers, gallery items, reviews, rewards, barber gallery photos and business hours carry an `establishment_id` foreign key and are read filtered by it. `business_hours` uses `(establishment_id, weekday)` as primary key.
+- `settings` keeps the operational rules (booking rules, hours, loyalty tiers, default commission) and links 1:1 to the establishment through `establishment_id`. Profile, address and contact columns moved to `establishments`.
+- `src/lib/establishment.ts` resolves an establishment by slug or the default one. `getSiteData(establishmentSlug?)` and `getBookingData(establishmentSlug?)` accept an optional slug; without it they resolve the default establishment, so current pages behave the same. No public route passes a slug yet.
+- `src/lib/theme.ts` turns the stored colors into inline CSS variables (`--color-copper`, `--color-copper-soft`, `--color-copper-deep`) applied by the public site layout. The seeded colors match the current palette, so the look does not change.
+- The admin settings page has a new section "Aparência e página do estabelecimento" to edit description, cover image, the three colors, the public page switch and the section switches. Values are validated on the server and stored in the database; the UI states that the individual page is not live yet.
+- Insert routes for services, barbers, gallery, reviews, rewards and barber gallery fill `establishment_id` from the current establishment.
+
+Still open for the next stage: the public route by slug, the reusable page composition that reads `public_page_enabled` and the section flags, the transactional tables that are still global (appointments, clients, payments, loyalty, appointment reviews, blocks and related RPCs), admin CRUD for establishments and multi-establishment RLS tests. The full notes are in `docs/estabelecimentos.md` (Portuguese).
 
 ---
 

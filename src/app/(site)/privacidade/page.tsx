@@ -87,7 +87,7 @@ export default async function PrivacyPage() {
             <span className="h-px w-9 bg-copper" />
             <span className="kicker">LGPD · Transparência</span>
           </div>
-          <h1 className="mt-5 max-w-3xl text-[clamp(2.4rem,5.4vw,4.4rem)] font-semibold leading-[1.06] tracking-[-0.05em]">
+          <h1 className="mt-5 max-w-3xl text-[clamp(2.4rem,5.4vw,4.4rem)] font-semibold leading-[1.06] tracking-[-0.02em]">
             Política de <span className="font-serif font-normal italic text-copper-soft">Privacidade</span>
           </h1>
           <p className="mt-5 max-w-2xl text-[14.5px] leading-relaxed text-white/60">

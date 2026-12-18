@@ -61,7 +61,7 @@ export async function computeAvailability(client: PoolClient, input: Availabilit
   if (!offer || !offer.active || !offer.visible) return { ...base, closed: true, reason: 'service' };
 
   const [hoursRes, scheduleRes] = await Promise.all([
-    client.query('select * from business_hours where weekday = $1', [weekday]),
+    client.query('select * from business_hours where establishment_id = $1 and weekday = $2', [settings.establishmentId, weekday]),
     client.query('select * from barber_schedules where barber_id = $1 and weekday = $2', [barberId, weekday]),
   ]);
   const hours = hoursRes.rows[0];

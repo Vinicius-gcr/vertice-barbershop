@@ -3,6 +3,7 @@ import { requireAuth } from '@/lib/auth';
 import { withContext } from '@/lib/db';
 import { writeAudit } from '@/lib/audit';
 import { mapReward } from '@/lib/loyalty';
+import { fetchCurrentEstablishmentId } from '@/lib/establishment';
 import { rewardSchema } from '@/lib/validation';
 
 const REWARD_SELECT = `
@@ -26,11 +27,13 @@ export const POST = route(async (req) => {
   const input = await parseBody(req, rewardSchema);
 
   const reward = await withContext(auth, async (db) => {
+    const establishmentId = await fetchCurrentEstablishmentId(db);
     const inserted = await db.query<{ id: string }>(
-      `insert into rewards (name, description, image_url, points_cost, discount_type, discount_value, service_id, rules, validity_days, available_from, available_until, active, sort_order, is_demo)
-       values ($1, $2, $3, $4, $5::reward_discount_type, $6, $7, $8, $9, $10, $11, $12, $13, false)
+      `insert into rewards (establishment_id, name, description, image_url, points_cost, discount_type, discount_value, service_id, rules, validity_days, available_from, available_until, active, sort_order, is_demo)
+       values ($1, $2, $3, $4, $5, $6::reward_discount_type, $7, $8, $9, $10, $11, $12, $13, $14, false)
        returning id`,
       [
+        establishmentId,
         input.name,
         input.description ?? '',
         input.imageUrl ?? null,

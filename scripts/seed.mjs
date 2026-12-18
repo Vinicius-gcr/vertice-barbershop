@@ -46,6 +46,12 @@ try {
     await client.query('truncate table audit_logs, review_reports, appointment_reviews, loyalty_transactions, reward_redemptions, rewards, availability_requests, schedule_change_requests, barber_change_history, barber_gallery, barber_permissions, password_reset_tokens, payments, appointments, schedule_blocks, barber_schedules, business_hours, barber_services, gallery_items, reviews, sessions, rate_limits, clients, barbers, services, users restart identity cascade');
   }
 
+  const estRes = await client.query(
+    `insert into establishments (slug, name, tagline) values ('vertice', 'Vértice Barbearia', 'Seu estilo, no ponto exato.')
+     on conflict (slug) do update set slug = excluded.slug returning id`,
+  );
+  const establishmentId = estRes.rows[0].id;
+
   const passwordHash = bcrypt.hashSync(DEMO_PASSWORD, 12);
   const insertUser = async (name, email, phone, role) => {
     const res = await client.query(
@@ -91,9 +97,9 @@ try {
   for (const b of barberDefs) {
     const userId = await insertUser(b.name, b.email, b.phone, 'barber');
     const res = await client.query(
-      `insert into barbers (user_id, name, slug, bio, experience, photo_url, specialties, instagram, facebook, tiktok, website, sort_order, commission_percent, is_demo)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true) returning id`,
-      [userId, b.name, b.slug, b.bio, b.experience, b.photo_url, b.specialties, b.instagram, b.facebook, b.tiktok, b.website, b.sort_order, b.commission],
+      `insert into barbers (establishment_id, user_id, name, slug, bio, experience, photo_url, specialties, instagram, facebook, tiktok, website, sort_order, commission_percent, is_demo)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true) returning id`,
+      [establishmentId, userId, b.name, b.slug, b.bio, b.experience, b.photo_url, b.specialties, b.instagram, b.facebook, b.tiktok, b.website, b.sort_order, b.commission],
     );
     barbers[b.slug] = res.rows[0].id;
   }
@@ -111,9 +117,9 @@ try {
   for (let i = 0; i < serviceDefs.length; i += 1) {
     const [name, slug, description, price, duration, image, category] = serviceDefs[i];
     const res = await client.query(
-      `insert into services (name, slug, description, category, price_cents, duration_min, image_url, sort_order, is_demo)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,true) returning id, price_cents, duration_min`,
-      [name, slug, description, category, price, duration, image, i + 1],
+      `insert into services (establishment_id, name, slug, description, category, price_cents, duration_min, image_url, sort_order, is_demo)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true) returning id, price_cents, duration_min`,
+      [establishmentId, name, slug, description, category, price, duration, image, i + 1],
     );
     services[slug] = { id: res.rows[0].id, name, price: res.rows[0].price_cents, duration: res.rows[0].duration_min };
   }
@@ -153,11 +159,11 @@ try {
   ];
   for (const [weekday, closed, open, close, bStart, bEnd] of hours) {
     await client.query(
-      `insert into business_hours (weekday, closed, open_time, close_time, break_start, break_end)
-       values ($1,$2,$3,$4,$5,$6)
-       on conflict (weekday) do update set closed = excluded.closed, open_time = excluded.open_time,
+      `insert into business_hours (establishment_id, weekday, closed, open_time, close_time, break_start, break_end)
+       values ($1,$2,$3,$4,$5,$6,$7)
+       on conflict (establishment_id, weekday) do update set closed = excluded.closed, open_time = excluded.open_time,
          close_time = excluded.close_time, break_start = excluded.break_start, break_end = excluded.break_end`,
-      [weekday, closed, open, close, bStart, bEnd],
+      [establishmentId, weekday, closed, open, close, bStart, bEnd],
     );
   }
 
@@ -213,12 +219,24 @@ try {
   }
 
   await client.query(
-    `update settings set
-      business_name = 'Vértice Barbearia', tagline = 'Corte e barba com hora marcada.',
+    `update establishments set
+      name = 'Vértice Barbearia', tagline = 'Corte e barba com hora marcada.',
+      description = $1, cover_url = '/images/hero.jpg',
+      color_primary = '#c47a4a', color_secondary = '#dda27b', color_deep = '#96552f',
       address_street = 'Rua Augusta', address_number = '1520', address_complement = 'Loja 4',
       address_neighborhood = 'Consolação', address_city = 'São Paulo', address_state = 'SP', address_postal_code = '01304-001',
       phone = '1132567890', whatsapp = '5511998765432', email = 'ola@verticebarbearia.com.br',
       instagram = 'https://instagram.com/verticebarbearia', facebook = 'https://facebook.com/verticebarbearia', tiktok = '',
+      public_page_enabled = true, updated_at = now()
+     where id = $2`,
+    [
+      'A Vértice é uma barbearia de bairro com agenda enxuta. Trabalhamos com hora marcada: você chega, senta e é atendido sem espera.\n\nDo corte social ao degradê, o combinado é sempre feito antes de começar. A gente pergunta o que você usa no dia a dia, olha o formato do seu rosto e faz do jeito que você pediu.',
+      establishmentId,
+    ],
+  );
+
+  await client.query(
+    `update settings set
       timezone = 'America/Sao_Paulo', cancellation_hours = 4, reschedule_hours = 4, min_lead_minutes = 60,
       slot_interval_min = 30, max_advance_days = 60, auto_confirm = true, demo_mode = true,
       loyalty_enabled = true, loyalty_points_per_real = 1, loyalty_expiry_days = 365,
@@ -240,9 +258,9 @@ try {
   for (let i = 0; i < reviews.length; i += 1) {
     const [name, rating, comment, slug] = reviews[i];
     await client.query(
-      `insert into reviews (client_name, rating, comment, service_id, approved, featured, is_demo, created_at)
-       values ($1,$2,$3,$4,true,true,true, now() - make_interval(days => $5))`,
-      [name, rating, comment, services[slug].id, i * 9 + 3],
+      `insert into reviews (establishment_id, client_name, rating, comment, service_id, approved, featured, is_demo, created_at)
+       values ($1,$2,$3,$4,$5,true,true,true, now() - make_interval(days => $6))`,
+      [establishmentId, name, rating, comment, services[slug].id, i * 9 + 3],
     );
   }
 
@@ -256,8 +274,8 @@ try {
   ];
   for (const [image, title, caption, order] of gallery) {
     await client.query(
-      `insert into gallery_items (image_url, title, caption, sort_order, active, is_demo) values ($1,$2,$3,$4,true,true)`,
-      [image, title, caption, order],
+      `insert into gallery_items (establishment_id, image_url, title, caption, sort_order, active, is_demo) values ($1,$2,$3,$4,$5,true,true)`,
+      [establishmentId, image, title, caption, order],
     );
   }
 
@@ -369,9 +387,9 @@ try {
   for (let i = 0; i < rewardDefs.length; i += 1) {
     const [name, description, cost, dtype, dvalue, serviceId, rules, validity] = rewardDefs[i];
     const res = await client.query(
-      `insert into rewards (name, description, points_cost, discount_type, discount_value, service_id, rules, validity_days, active, sort_order, is_demo)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,true,$9,true) returning id, name, description, points_cost, discount_type, discount_value, service_id, rules, validity_days`,
-      [name, description, cost, dtype, dvalue, serviceId, rules, validity, i + 1],
+      `insert into rewards (establishment_id, name, description, points_cost, discount_type, discount_value, service_id, rules, validity_days, active, sort_order, is_demo)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,true) returning id, name, description, points_cost, discount_type, discount_value, service_id, rules, validity_days`,
+      [establishmentId, name, description, cost, dtype, dvalue, serviceId, rules, validity, i + 1],
     );
     rewards.push(res.rows[0]);
   }
@@ -520,9 +538,9 @@ try {
   ];
   for (const [slug, imageUrl, description, category, featured, order] of barberGalleryDefs) {
     await client.query(
-      `insert into barber_gallery (barber_id, image_url, description, category, featured, visible, is_profile_photo, sort_order, is_demo)
-       values ($1,$2,$3,$4,$5,true,false,$6,true)`,
-      [barbers[slug], imageUrl, description, category, featured, order],
+      `insert into barber_gallery (establishment_id, barber_id, image_url, description, category, featured, visible, is_profile_photo, sort_order, is_demo)
+       values ($1,$2,$3,$4,$5,$6,true,false,$7,true)`,
+      [establishmentId, barbers[slug], imageUrl, description, category, featured, order],
     );
   }
 

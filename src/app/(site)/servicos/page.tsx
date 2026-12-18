@@ -35,7 +35,7 @@ export default async function ServicesPage() {
               <span className="h-px w-9 bg-copper" />
               <span className="kicker">Serviços</span>
             </div>
-            <h1 className="mt-6 max-w-4xl text-[clamp(2.8rem,6.6vw,6rem)] font-semibold leading-[1.06] tracking-[-0.05em]">
+            <h1 className="mt-6 max-w-4xl text-[clamp(2.8rem,6.6vw,6rem)] font-semibold leading-[1.06] tracking-[-0.02em]">
               Serviços e preços,
               <br />
               sem <span className="font-serif font-normal italic text-copper-soft">surpresa.</span>
@@ -130,7 +130,7 @@ export default async function ServicesPage() {
           <Reveal className="mt-16 grid gap-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <span className="kicker text-copper-deep">Como funciona</span>
-              <h2 className="mt-4 text-[clamp(1.9rem,3.4vw,2.8rem)] font-semibold leading-[1.14] tracking-[-0.04em] text-ink">
+              <h2 className="mt-4 text-[clamp(1.9rem,3.4vw,2.8rem)] font-semibold leading-[1.14] tracking-[-0.015em] text-ink">
                 Agendar leva<br /><span className="font-serif font-normal italic text-copper-deep">menos de um minuto.</span>
               </h2>
             </div>

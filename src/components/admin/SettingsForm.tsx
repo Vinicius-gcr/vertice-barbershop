@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  BadgeCheck, Building2, Clock, Info, MapPin, Save, Share2, ShieldCheck, SlidersHorizontal, X,
+  BadgeCheck, Building2, Clock, Info, MapPin, Palette, Save, Share2, ShieldCheck, SlidersHorizontal, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
@@ -101,6 +101,18 @@ export function SettingsForm() {
         businessName: settings.businessName,
         tagline: settings.tagline,
         logoUrl: settings.logoUrl || null,
+        description: settings.description,
+        coverUrl: settings.coverUrl || null,
+        colorPrimary: settings.colorPrimary,
+        colorSecondary: settings.colorSecondary,
+        colorDeep: settings.colorDeep,
+        publicPageEnabled: settings.publicPageEnabled,
+        showAbout: settings.showAbout,
+        showServices: settings.showServices,
+        showGallery: settings.showGallery,
+        showTeam: settings.showTeam,
+        showReviews: settings.showReviews,
+        showContact: settings.showContact,
         addressStreet: settings.addressStreet,
         addressNumber: settings.addressNumber,
         addressComplement: settings.addressComplement,
@@ -250,6 +262,87 @@ export function SettingsForm() {
             <Field label="TikTok" htmlFor="set-tiktok" error={err('tiktok')}>
               <input id="set-tiktok" value={settings.tiktok} onChange={(event) => set('tiktok', event.target.value)} className="field-input" placeholder="https://tiktok.com/@suabarbearia" />
             </Field>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title={<span className="inline-flex items-center gap-2"><Palette className="h-4 w-4 text-copper-deep" />Aparência e página do estabelecimento</span>}
+          description="Dados próprios deste estabelecimento, salvos no banco. As cores já valem no site atual; descrição, capa e seções serão usadas pela página pública individual na próxima etapa."
+        >
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Field label="Descrição do estabelecimento" htmlFor="set-description" error={err('description')} hint="Texto de apresentação (até 2000 caracteres). Ainda não é exibido no site atual.">
+              <textarea
+                id="set-description"
+                value={settings.description}
+                onChange={(event) => set('description', event.target.value)}
+                className="field-input min-h-[132px]"
+                maxLength={2000}
+              />
+            </Field>
+            <Field label="Imagem de capa" error={err('coverUrl')} hint="Fotografia de destaque para o topo da futura página individual. Sem capa, a página usará a imagem padrão.">
+              <ImageUploadField value={settings.coverUrl ?? ''} onChange={(url) => set('coverUrl', url || null)} folder="brand" aspect="video" hint="JPG, PNG ou WebP até 5 MB. Horizontal, proporção 16:9." />
+            </Field>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            {([
+              ['colorPrimary', 'Cor principal', 'set-color-primary'],
+              ['colorSecondary', 'Cor secundária', 'set-color-secondary'],
+              ['colorDeep', 'Cor de destaque escura', 'set-color-deep'],
+            ] as const).map(([key, label, id]) => (
+              <Field key={key} label={label} htmlFor={id} error={err(key)}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={/^#[0-9a-fA-F]{6}$/.test(settings[key]) ? settings[key] : '#c47a4a'}
+                    onChange={(event) => set(key, event.target.value)}
+                    className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-ink/10 bg-white p-1"
+                    aria-label={`${label} (seletor)`}
+                  />
+                  <input
+                    id={id}
+                    value={settings[key]}
+                    onChange={(event) => set(key, event.target.value.trim().toLowerCase())}
+                    className="field-input font-mono"
+                    maxLength={7}
+                    placeholder="#c47a4a"
+                    spellCheck={false}
+                  />
+                </div>
+              </Field>
+            ))}
+          </div>
+
+          <div className="mt-4 flex items-start gap-3 rounded-xl border border-ink/[0.08] bg-bone/40 px-4 py-3">
+            <Toggle checked={settings.publicPageEnabled} onChange={(next) => set('publicPageEnabled', next)} label="Página pública individual" />
+            <div>
+              <p className="text-[13px] font-semibold text-ink">Página pública individual do estabelecimento</p>
+              <p className="text-[11.5px] leading-relaxed text-ink/50">
+                A preferência fica salva no banco, mas a página individual ainda não é publicada nesta etapa. O endereço próprio (<code className="font-mono text-ink/70">/{settings.slug}</code>) só passa a existir quando a rota pública for ativada.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <p className="field-label">Seções exibidas na página individual</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-ink/50">
+              Escolha o que a página individual vai mostrar quando for publicada. A seleção não altera o site atual.
+            </p>
+            <div className="mt-2.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {([
+                ['showAbout', 'Sobre o estabelecimento'],
+                ['showServices', 'Serviços e preços'],
+                ['showGallery', 'Galeria de fotos'],
+                ['showTeam', 'Equipe'],
+                ['showReviews', 'Avaliações'],
+                ['showContact', 'Contato e localização'],
+              ] as const).map(([key, label]) => (
+                <div key={key} className="flex items-center gap-2.5 rounded-xl border border-ink/[0.08] bg-white px-3 py-2.5">
+                  <Toggle checked={settings[key]} onChange={(next) => set(key, next)} label={label} />
+                  <span className="text-[12.5px] font-medium text-ink/75">{label}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </SectionCard>
 

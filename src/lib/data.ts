@@ -9,11 +9,38 @@ import type { PublicReviewSummary } from '@/types/expansion';
 
 type Row = Record<string, any>;
 
+// Perfil/apresentação vem de establishments; regras operacionais continuam em settings.
+const SETTINGS_SELECT = `
+  select s.*,
+    e.slug, e.name as business_name, e.tagline, e.description, e.logo_url, e.cover_url,
+    e.color_primary, e.color_secondary, e.color_deep,
+    e.address_street, e.address_number, e.address_complement, e.address_neighborhood,
+    e.address_city, e.address_state, e.address_postal_code,
+    e.phone, e.whatsapp, e.email, e.instagram, e.facebook, e.tiktok,
+    e.public_page_enabled, e.show_about, e.show_services, e.show_gallery, e.show_team,
+    e.show_reviews, e.show_contact
+  from settings s join establishments e on e.id = s.establishment_id
+`;
+
 export function mapSettings(row: Row): Settings {
   return {
+    establishmentId: row.establishment_id,
+    slug: row.slug,
     businessName: row.business_name,
     tagline: row.tagline ?? '',
-    logoUrl: row.logo_url,
+    description: row.description ?? '',
+    logoUrl: row.logo_url ?? null,
+    coverUrl: row.cover_url ?? null,
+    colorPrimary: row.color_primary,
+    colorSecondary: row.color_secondary,
+    colorDeep: row.color_deep,
+    publicPageEnabled: Boolean(row.public_page_enabled),
+    showAbout: row.show_about ?? true,
+    showServices: row.show_services ?? true,
+    showGallery: row.show_gallery ?? true,
+    showTeam: row.show_team ?? true,
+    showReviews: row.show_reviews ?? true,
+    showContact: row.show_contact ?? true,
     addressStreet: row.address_street ?? '',
     addressNumber: row.address_number ?? '',
     addressComplement: row.address_complement ?? '',
@@ -124,29 +151,41 @@ export function mapGalleryItem(row: Row): GalleryItem {
 }
 
 export async function fetchSettings(client: PoolClient): Promise<Settings> {
-  const result = await client.query('select * from settings where id = 1');
+  const result = await client.query(`${SETTINGS_SELECT} where s.id = 1`);
   if (!result.rows[0]) throw new Error('Configurações não encontradas.');
   return mapSettings(result.rows[0]);
+}
+
+export async function fetchSettingsBySlug(client: PoolClient, slug: string): Promise<Settings | null> {
+  const result = await client.query(`${SETTINGS_SELECT} where e.slug = $1 and e.active = true limit 1`, [slug]);
+  return result.rows[0] ? mapSettings(result.rows[0]) : null;
 }
 
 export async function getSettings(ctx: AuthContext = { userId: null, role: 'anon' }): Promise<Settings> {
   return withContext(ctx, fetchSettings);
 }
 
-export async function fetchBusinessHours(client: PoolClient): Promise<BusinessHour[]> {
-  const result = await client.query('select * from business_hours order by weekday');
+export async function fetchBusinessHours(client: PoolClient, establishmentId: string): Promise<BusinessHour[]> {
+  const result = await client.query(
+    'select * from business_hours where establishment_id = $1 order by weekday',
+    [establishmentId],
+  );
   return result.rows.map(mapBusinessHour);
 }
 
-async function fetchServices(client: PoolClient, includeInactive: boolean) {
+async function fetchServices(client: PoolClient, includeInactive: boolean, establishmentId: string) {
   const result = await client.query(
-    `select * from services ${includeInactive ? '' : 'where active = true'} order by sort_order asc, name asc`,
+    `select * from services where establishment_id = $1 ${includeInactive ? '' : 'and active = true'} order by sort_order asc, name asc`,
+    [establishmentId],
   );
   return result.rows.map(mapService);
 }
 
-async function fetchBarbers(client: PoolClient, includeInactive: boolean) {
-  const barberRows = await client.query(`select * from barbers ${includeInactive ? '' : 'where active = true'} order by sort_order asc, name asc`);
+async function fetchBarbers(client: PoolClient, includeInactive: boolean, establishmentId: string) {
+  const barberRows = await client.query(
+    `select * from barbers where establishment_id = $1 ${includeInactive ? '' : 'and active = true'} order by sort_order asc, name asc`,
+    [establishmentId],
+  );
   const ids = barberRows.rows.map((row) => row.id as string);
   const offers = await fetchOfferingsForBarbers(client, ids);
   return barberRows.rows.map((row) => {
@@ -155,9 +194,15 @@ async function fetchBarbers(client: PoolClient, includeInactive: boolean) {
   });
 }
 
-export async function getBarberPublicProfileBySlug(slug: string) {
+export async function getBarberPublicProfileBySlug(slug: string, establishmentSlug?: string) {
   return withContext({ userId: null, role: 'anon' }, async (client) => {
-    const res = await client.query('select * from barbers where slug = $1 and active = true limit 1', [slug]);
+    const res = establishmentSlug
+      ? await client.query(
+        `select b.* from barbers b join establishments e on e.id = b.establishment_id
+         where b.slug = $1 and b.active = true and e.slug = $2 and e.active = true limit 1`,
+        [slug, establishmentSlug],
+      )
+      : await client.query('select * from barbers where slug = $1 and active = true limit 1', [slug]);
     const row = res.rows[0];
     if (!row) return null;
     const [offersMap, galleryRes, ratingRes, scheduleRes] = await Promise.all([
@@ -223,18 +268,32 @@ export type PublicSiteData = {
   reviewSummary: PublicReviewSummary;
 };
 
-export async function getSiteData(): Promise<PublicSiteData> {
+async function resolveSettings(client: PoolClient, establishmentSlug?: string): Promise<Settings> {
+  if (!establishmentSlug) return fetchSettings(client);
+  const settings = await fetchSettingsBySlug(client, establishmentSlug);
+  if (!settings) throw new Error('Estabelecimento não encontrado.');
+  return settings;
+}
+
+// O slug é o gancho para a futura página pública individual; sem ele, resolve o
+// estabelecimento padrão da plataforma (settings.id = 1).
+export async function getSiteData(establishmentSlug?: string): Promise<PublicSiteData> {
   return withContext({ userId: null, role: 'anon' }, async (client) => {
-    const settings = await fetchSettings(client);
-    const services = await fetchServices(client, false);
-    const barbers = await fetchBarbers(client, false);
+    const settings = await resolveSettings(client, establishmentSlug);
+    const establishmentId = settings.establishmentId;
+    const services = await fetchServices(client, false, establishmentId);
+    const barbers = await fetchBarbers(client, false, establishmentId);
     const [reviewRows, galleryRows, hours, reviewSummary] = await Promise.all([
       client.query(
         `select r.*, s.name as service_name from reviews r left join services s on s.id = r.service_id
-         where r.approved = true order by r.featured desc, r.created_at desc limit 24`,
+         where r.approved = true and r.establishment_id = $1 order by r.featured desc, r.created_at desc limit 24`,
+        [establishmentId],
       ),
-      client.query('select * from gallery_items where active = true order by sort_order asc, created_at asc'),
-      fetchBusinessHours(client),
+      client.query(
+        'select * from gallery_items where active = true and establishment_id = $1 order by sort_order asc, created_at asc',
+        [establishmentId],
+      ),
+      fetchBusinessHours(client, establishmentId),
       fetchPublicReviewSummary(client, 9),
     ]);
     return {
@@ -249,12 +308,14 @@ export async function getSiteData(): Promise<PublicSiteData> {
   });
 }
 
-export async function getBookingData(): Promise<{ settings: Settings; services: Service[]; barbers: Barber[]; hours: BusinessHour[] }> {
+export async function getBookingData(
+  establishmentSlug?: string,
+): Promise<{ settings: Settings; services: Service[]; barbers: Barber[]; hours: BusinessHour[] }> {
   return withContext({ userId: null, role: 'anon' }, async (client) => {
-    const settings = await fetchSettings(client);
-    const services = await fetchServices(client, false);
-    const barbers = await fetchBarbers(client, false);
-    const hours = await fetchBusinessHours(client);
+    const settings = await resolveSettings(client, establishmentSlug);
+    const services = await fetchServices(client, false, settings.establishmentId);
+    const barbers = await fetchBarbers(client, false, settings.establishmentId);
+    const hours = await fetchBusinessHours(client, settings.establishmentId);
     return { settings, services, barbers, hours };
   });
 }

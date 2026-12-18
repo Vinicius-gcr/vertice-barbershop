@@ -4,6 +4,7 @@ import { withContext } from '@/lib/db';
 import { conflict, unprocessable } from '@/lib/errors';
 import { writeAudit } from '@/lib/audit';
 import { fetchSettings } from '@/lib/data';
+import { fetchCurrentEstablishmentId } from '@/lib/establishment';
 import { currentMonthRange, uniqueSlug } from '@/lib/admin';
 import { fetchAdminBarbers, replaceBarberServices, upsertBarberSchedules } from '@/lib/admin-barbers';
 import { logBarberChange } from '@/lib/barber-management';
@@ -42,11 +43,13 @@ export const POST = route(async (req) => {
         userId = userRes.rows[0].id;
       }
 
+      const establishmentId = await fetchCurrentEstablishmentId(db);
       const slug = await uniqueSlug(db, 'barbers', input.name);
       const inserted = await db.query<{ id: string }>(
-        `insert into barbers (user_id, name, slug, bio, experience, photo_url, specialties, instagram, facebook, tiktok, website, active, sort_order, name_locked)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
+        `insert into barbers (establishment_id, user_id, name, slug, bio, experience, photo_url, specialties, instagram, facebook, tiktok, website, active, sort_order, name_locked)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id`,
         [
+          establishmentId,
           userId,
           input.name,
           slug,

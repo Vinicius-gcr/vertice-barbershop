@@ -158,7 +158,7 @@ async function main() {
     'reviews', 'gallery_items', 'sessions', 'audit_logs', 'rate_limits',
     'password_reset_tokens', 'rewards', 'reward_redemptions', 'loyalty_transactions',
     'appointment_reviews', 'review_reports', 'availability_requests',
-    'barber_permissions', 'barber_gallery', 'barber_change_history', 'schedule_change_requests',
+    'barber_permissions', 'barber_gallery', 'barber_change_history', 'schedule_change_requests', 'establishments',
   ];
   const rls = (await db.query(
     `select c.relname, c.relrowsecurity, c.relforcerowsecurity
@@ -276,10 +276,12 @@ async function main() {
     [clientUser.client_id, barberSelf.barber_id],
   );
   check('Visitante não consegue inserir agendamento', Boolean(anonInsertAppt.error), anonInsertAppt.error ? '' : 'inserção permitida!');
-  const anonInsertService = await rowsOrError('anon', null, "insert into services (name, price_cents, duration_min) values ('RLS', 100, 30)");
+  const anonInsertService = await rowsOrError('anon', null, "insert into services (establishment_id, name, price_cents, duration_min) select establishment_id, 'RLS', 100, 30 from settings where id = 1");
   check('Visitante não consegue inserir serviço', Boolean(anonInsertService.error));
-  const anonUpdateSettings = await asContext('anon', null, (c) => c.query("update settings set business_name = 'Hackeado' where id = 1"));
+  const anonUpdateSettings = await asContext('anon', null, (c) => c.query("update settings set timezone = 'UTC' where id = 1"));
   check('Visitante não altera configurações', anonUpdateSettings.rowCount === 0);
+  const anonUpdateEstablishment = await asContext('anon', null, (c) => c.query("update establishments set name = 'Hackeado' where slug = 'vertice'"));
+  check('Visitante não altera o estabelecimento', anonUpdateEstablishment.rowCount === 0);
   const anonUpdateAppt = await asContext('anon', null, (c) => c.query("update appointments set status = 'cancelled' where id = $1", [sample.client_appt]));
   check('Visitante não altera agendamentos', anonUpdateAppt.rowCount === 0);
   const anonDeleteReview = await asContext('anon', null, (c) => c.query('delete from reviews'));
@@ -372,8 +374,10 @@ async function main() {
     'insert into barber_services (barber_id, service_id) select $1, id from services where id not in (select service_id from barber_services where barber_id = $1) limit 1',
     [barberSelf.barber_id]);
   check('Profissional não altera vínculos de serviços diretamente', Boolean(barberInsertLink.error) || barberInsertLink.data.length === 0);
-  const barberUpdateSettings = await asContext('barber', barberSelf.id, (c) => c.query("update settings set business_name = 'X' where id = 1"));
+  const barberUpdateSettings = await asContext('barber', barberSelf.id, (c) => c.query("update settings set timezone = 'UTC' where id = 1"));
   check('Profissional não altera configurações da barbearia', barberUpdateSettings.rowCount === 0);
+  const barberUpdateEstablishment = await asContext('barber', barberSelf.id, (c) => c.query("update establishments set name = 'X' where slug = 'vertice'"));
+  check('Profissional não altera o estabelecimento', barberUpdateEstablishment.rowCount === 0);
 
   // -------------------------------------------------------------------------
   section('5. Administrador (acesso completo conforme políticas)');
@@ -388,8 +392,9 @@ async function main() {
   check('Administrador vê todos os pagamentos', adminPayments[0].total === counts.payments);
   const adminAudit = await rows('admin', adminUser.id, 'select count(*)::int as total from audit_logs');
   check('Administrador lê logs de auditoria', adminAudit[0].total === counts.audit_logs && counts.audit_logs > 0);
-  const adminUpdateSettings = await asContext('admin', adminUser.id, (c) => c.query('update settings set business_name = business_name where id = 1'));
-  check('Administrador atualiza configurações', adminUpdateSettings.rowCount === 1);
+  const adminUpdateSettings = await asContext('admin', adminUser.id, (c) => c.query('update settings set timezone = timezone where id = 1'));
+  const adminUpdateEstablishment = await asContext('admin', adminUser.id, (c) => c.query("update establishments set name = name where slug = 'vertice'"));
+  check('Administrador atualiza configurações e estabelecimento', adminUpdateSettings.rowCount === 1 && adminUpdateEstablishment.rowCount === 1, `settings=${adminUpdateSettings.rowCount} establishments=${adminUpdateEstablishment.rowCount}`);
   const adminDeleteAudit = await rowsOrError('admin', adminUser.id, 'delete from audit_logs');
   check('Logs de auditoria são somente-inserção (nem admin exclui)',
     Boolean(adminDeleteAudit.error) || await asContext('admin', adminUser.id, (c) => c.query('delete from audit_logs')).then((r) => r.rowCount === 0));
@@ -535,7 +540,7 @@ async function main() {
   check('Cliente não insere movimentação de pontos diretamente', Boolean(clientInsTx.error));
   const clientDelTx = await rowsOrError('client', clientUser.id, 'delete from loyalty_transactions');
   check('Cliente não exclui movimentações de pontos', Boolean(clientDelTx.error) || clientDelTx.data.length === 0);
-  const clientInsReward = await rowsOrError('client', clientUser.id, "insert into rewards (name, points_cost) values ('RLS HACK', 1)");
+  const clientInsReward = await rowsOrError('client', clientUser.id, "insert into rewards (establishment_id, name, points_cost) select establishment_id, 'RLS HACK', 1 from settings where id = 1");
   check('Cliente não cria recompensas', Boolean(clientInsReward.error));
   const clientUpdReward = await withRollback(async (tx) => {
     await tx.setCtx('client', clientUser.id);
@@ -863,7 +868,7 @@ async function main() {
       : { res: null, error: new Error('sem avaliação visível') };
     const ratingUpdate = await tx.tryQuery('update appointment_reviews set rating = 1 where id = $1', [expSamples.visible_review ?? '00000000-0000-4000-8000-000000000000']);
     const commentUpdate = await tx.tryQuery("update appointment_reviews set comment = 'Texto adulterado RLS' where id = $1", [expSamples.visible_review ?? '00000000-0000-4000-8000-000000000000']);
-    const rewardInsert = await tx.tryQuery("insert into rewards (name, points_cost) values ('Recompensa RLS rollback', 25) returning id");
+    const rewardInsert = await tx.tryQuery("insert into rewards (establishment_id, name, points_cost) select establishment_id, 'Recompensa RLS rollback', 25 from settings where id = 1 returning id");
     const usedReward = (await root.query('select reward_id from reward_redemptions limit 1')).rows[0]?.reward_id ?? null;
     const deleteUsed = usedReward ? await tx.tryQuery('delete from rewards where id = $1', [usedReward]) : { res: null, error: null };
     const insertAvailability = await tx.tryQuery(
@@ -923,11 +928,11 @@ async function main() {
   const bmBarberWrites = await withRollback(async (tx) => {
     await tx.setCtx('barber', barberSelf.id);
     const insertOwnGallery = await tx.tryQuery(
-      "insert into barber_gallery (barber_id, image_url, description, category) values ($1, '/images/gallery-classic.jpg', 'Foto RLS rollback', 'Teste') returning id",
+      "insert into barber_gallery (establishment_id, barber_id, image_url, description, category) select establishment_id, $1, '/images/gallery-classic.jpg', 'Foto RLS rollback', 'Teste' from settings where id = 1 returning id",
       [barberSelf.barber_id],
     );
     const insertOtherGallery = await tx.tryQuery(
-      "insert into barber_gallery (barber_id, image_url, description, category) values ($1, '/images/gallery-classic.jpg', 'Invasão RLS', 'Teste') returning id",
+      "insert into barber_gallery (establishment_id, barber_id, image_url, description, category) select establishment_id, $1, '/images/gallery-classic.jpg', 'Invasão RLS', 'Teste' from settings where id = 1 returning id",
       [barberOther.barber_id],
     );
     const updateOtherGallery = await tx.tryQuery(
@@ -957,7 +962,7 @@ async function main() {
       [barberOther.barber_id],
     );
     const insertServiceDirect = await tx.tryQuery(
-      "insert into services (name, slug, price_cents, duration_min) values ('Serviço pirata', 'servico-pirata-rls', 100, 20) returning id",
+      "insert into services (establishment_id, name, slug, price_cents, duration_min) select establishment_id, 'Serviço pirata', 'servico-pirata-rls', 100, 20 from settings where id = 1 returning id",
     );
     // Preço promocional inválido e datas inconsistentes
     const invalidPercent = await tx.tryQuery(
@@ -1084,7 +1089,7 @@ async function main() {
       const visibleChange = await tx.tryQuery('update barber_services set visible = not visible where barber_id = $1 and service_id = $2 returning service_id', [barberSelf.barber_id, bmRefs.self_link]);
       const bioChange = await tx.tryQuery("update barbers set bio = bio || ' x' where id = $1 returning id", [barberSelf.barber_id]);
       const galleryInsert = await tx.tryQuery(
-        "insert into barber_gallery (barber_id, image_url, description, category) values ($1, '/images/gallery-classic.jpg', 'Sem permissão', 'Teste') returning id",
+        "insert into barber_gallery (establishment_id, barber_id, image_url, description, category) select establishment_id, $1, '/images/gallery-classic.jpg', 'Sem permissão', 'Teste' from settings where id = 1 returning id",
         [barberSelf.barber_id],
       );
       const galleryUpdate = await tx.tryQuery("update barber_gallery set description = 'sem permissão' where id = $1 returning id", [bmRefs.self_gallery]);

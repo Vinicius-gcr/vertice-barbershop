@@ -243,7 +243,7 @@ export function AccountDashboard({
                 <span className="h-px w-9 bg-copper" />
                 <span className="kicker">Minha conta</span>
               </div>
-              <h1 className="mt-5 text-[clamp(2.3rem,5vw,4rem)] font-semibold leading-[1.08] tracking-[-0.05em]">
+              <h1 className="mt-5 text-[clamp(2.3rem,5vw,4rem)] font-semibold leading-[1.08] tracking-[-0.02em]">
                 Olá, <span className="font-serif font-normal italic text-copper-soft">{user.name.split(' ')[0]}.</span>
               </h1>
               <p className="mt-4 max-w-lg text-[14px] leading-relaxed text-white/55">

@@ -136,7 +136,7 @@ export default async function BarberPublicPage({ params }: { params: Params }) {
                 <span className="h-px w-9 bg-copper" />
                 <span className="kicker">Barbeiro Vértice</span>
               </div>
-              <h1 className="mt-5 text-[clamp(2.6rem,5.8vw,4.8rem)] font-semibold leading-[1.06] tracking-[-0.05em]">
+              <h1 className="mt-5 text-[clamp(2.6rem,5.8vw,4.8rem)] font-semibold leading-[1.06] tracking-[-0.02em]">
                 {barber.name}
               </h1>
 
@@ -208,7 +208,7 @@ export default async function BarberPublicPage({ params }: { params: Params }) {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <span className="kicker text-copper-deep">Serviços e valores</span>
-                <h2 className="mt-3 text-[clamp(1.9rem,3.6vw,2.9rem)] font-semibold leading-[1.12] tracking-[-0.04em] text-ink">
+                <h2 className="mt-3 text-[clamp(1.9rem,3.6vw,2.9rem)] font-semibold leading-[1.12] tracking-[-0.015em] text-ink">
                   Serviços com <span className="font-serif font-normal italic text-copper-deep">{firstName(barber.name)}.</span>
                 </h2>
               </div>
@@ -301,7 +301,7 @@ export default async function BarberPublicPage({ params }: { params: Params }) {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <span className="kicker text-copper-deep">Galeria de trabalhos</span>
-                  <h2 className="mt-3 text-[clamp(1.9rem,3.6vw,2.9rem)] font-semibold leading-[1.12] tracking-[-0.04em] text-ink">
+                  <h2 className="mt-3 text-[clamp(1.9rem,3.6vw,2.9rem)] font-semibold leading-[1.12] tracking-[-0.015em] text-ink">
                     Trabalhos de <span className="font-serif font-normal italic text-copper-deep">{firstName(barber.name)}.</span>
                   </h2>
                 </div>
@@ -352,7 +352,7 @@ export default async function BarberPublicPage({ params }: { params: Params }) {
         <div className="container-v grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-start">
           <Reveal>
             <span className="kicker text-copper-deep">Quando atende</span>
-            <h2 className="mt-3 text-[clamp(1.7rem,3vw,2.4rem)] font-semibold leading-[1.12] tracking-[-0.04em] text-ink">
+            <h2 className="mt-3 text-[clamp(1.7rem,3vw,2.4rem)] font-semibold leading-[1.12] tracking-[-0.015em] text-ink">
               Agenda de <span className="font-serif font-normal italic text-copper-deep">{firstName(barber.name)}</span>
             </h2>
             {workDays.length > 0 ? (
@@ -381,7 +381,7 @@ export default async function BarberPublicPage({ params }: { params: Params }) {
 
           <Reveal delay={80} className="rounded-[24px] bg-ink p-7 text-paper sm:p-9">
             <span className="kicker text-copper-soft">Reserve seu horário</span>
-            <h2 className="mt-3 text-[26px] font-semibold leading-[1.12] tracking-[-0.035em]">
+            <h2 className="mt-3 text-[26px] font-semibold leading-[1.12] tracking-[-0.015em]">
               Escolha o dia e <span className="font-serif font-normal italic text-copper-soft">venha cortar.</span>
             </h2>
             <p className="mt-3 text-[13.5px] leading-relaxed text-white/55">

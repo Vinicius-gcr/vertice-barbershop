@@ -366,10 +366,29 @@ export const businessHourSchema = z
     }
   });
 
+const hexColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Use uma cor hexadecimal no formato #rrggbb.')
+  .transform((value) => value.toLowerCase())
+  .optional();
+
 export const settingsSchema = z.object({
   businessName: z.string().trim().min(2, 'Informe o nome da barbearia.').max(80),
   tagline: shortText(140),
   logoUrl: imageUrlSchema,
+  description: z.string().trim().max(2000, 'A descrição pode ter até 2000 caracteres.').optional(),
+  coverUrl: imageUrlSchema,
+  colorPrimary: hexColorSchema,
+  colorSecondary: hexColorSchema,
+  colorDeep: hexColorSchema,
+  publicPageEnabled: z.boolean().optional(),
+  showAbout: z.boolean().optional(),
+  showServices: z.boolean().optional(),
+  showGallery: z.boolean().optional(),
+  showTeam: z.boolean().optional(),
+  showReviews: z.boolean().optional(),
+  showContact: z.boolean().optional(),
   addressStreet: shortText(160),
   addressNumber: shortText(20),
   addressComplement: shortText(80),
